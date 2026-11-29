@@ -17,13 +17,14 @@
 | **Proyecto** | Visor SIG Chaco |
 | **Lugar de realización** | Universidad Tecnológica Nacional – Facultad Regional Resistencia<br>French 414, Resistencia, Chaco, Argentina. |
 | **Nombre del documento** | Bitácora técnica – Visor SIG Chaco |
-| **Versión/Edición** | 0.14.0 |
-| **Fecha de versión** | 19/11/2026 |
+| **Versión/Edición** | 0.15.0 |
+| **Fecha de versión** | 29/11/2026 |
 
 ## Control de versiones
 
 | Versión | Fecha | Cambios |
 |---|---|---|
+| 0.15.0 | 29/11/2026 | Alta de elementos en capas del IGN habilitadas por configuración, probada con localidades (ADR-0018); Formulario de alta sin atributos técnicos y con valores por capa; Solución para instalaciones que venían del almacén sig_ign2011 de GeoServer |
 | 0.14.0 | 19/11/2026 | Análisis de la RN 11 en PostGIS y QGIS con resultados validados (ADR-0017); Resultados en el panel y en el visor (tema Obra RN 11); Informe del punto b en PDF con figuras, tablas y referencias, y video explicativo |
 | 0.13.0 | 19/11/2026 | Unión en develop de las ramas del visor, la carga IGN y la simbología; Visor con catálogo de capas, orden arrastrable, globo, detalle y tabla de atributos; Carga de elementos por WFS-T a través de Django en elementos_relevados (ADR-0016); Carga única con cargar_capas_ign.py y simbología de las 47 capas (ADR-0015); Django se ejecuta con runserver; se retiran el Dockerfile y el contenedor web |
 | 0.12.0 | 19/11/2026 | Simbología por clases de las 47 capas IGN generada por script (ADR-0014); Leyenda del visor transparente y con el color de texto del tema; Consigna a.3 completa |
@@ -167,6 +168,7 @@ Tabla: Resumen de decisiones
 | ADR-0015 | PostGIS en Docker y carga única de las capas del SIG IGN 250 | aceptada | 19/11/2026 |
 | ADR-0016 | Carga de elementos por WFS-T a través de Django en una capa de PostGIS | aceptada | 19/11/2026 |
 | ADR-0017 | Método del análisis de la RN 11 (punto b) | aceptada | 19/11/2026 |
+| ADR-0018 | Alta de elementos en capas del IGN habilitadas por configuración | aceptada | 29/11/2026 |
 
 ## 5.1 ADR-0001 — Django con allauth y login de Google estándar
 
@@ -599,6 +601,39 @@ La consigna b pide el largo de la RN 11 en el Chaco, la población a 10 km y de 
 - Resultado: 172,39 km; 360.983 habitantes hasta 10 km y 26.080 de 10 a 20 km; 21 puentes. El SQL inicial y QGIS coincidían en todas las filas antes de quitar el SQL.
 - El análisis se repite con dos comandos (QGIS y publicación) y alimenta el visor (capas `rn11_*` en GeoServer), el panel y el informe sin copiar números a mano.
 - Limitaciones aceptadas: población del Censo 2001, solo 15 de 36 localidades del Chaco con dato, localidades representadas como puntos, y el cruce del Río de Oro sin punto de puente en la capa del IGN.
+
+## 5.18 ADR-0018 — Alta de elementos en capas del IGN habilitadas por configuración
+
+*Estado: aceptada · Fecha: 29/11/2026*
+
+### Contexto
+
+ADR-0016 limita el alta a `elementos_relevados` y deja intactas las capas del IGN. La consigna a.3 admite las dos opciones ("una creada a tal fin, o una de las del SIG250") y el grupo quiere poder mostrar el alta también sobre una capa oficial. El mecanismo de WFS-T ya permite habilitar capas con `GEOSERVER_CAPAS_EDITABLES`, pero no alcanzaba con agregarlas a la lista:
+
+- Las capas del IGN se cargaron con `-nlt PROMOTE_TO_MULTI`: sus columnas son MultiPoint, MultiLineString o MultiPolygon. Una prueba con una tabla MultiPoint publicada en GeoServer mostró que un `gml:Point` falla en el Insert y un `gml:MultiPoint` se guarda.
+- El visor permitía dibujar cualquier tipo de geometría en cualquier capa.
+- `localidades` tiene 29 atributos, la mayoría internos del IGN, y su estilo clasifica por `tipo` con valores fijos y sin regla por defecto: con otro valor, el elemento se guarda pero no se dibuja.
+- El catálogo mandaba toda capa editable al grupo "Relevamiento propio".
+
+### Opciones consideradas
+
+- Mantener el alta solo en `elementos_relevados` (ADR-0016).
+- Habilitar capas del IGN y adaptar el visor a sus columnas multigeometría.
+- Recargar las capas del IGN con geometrías simples para que acepten lo que dibuja el visor.
+
+### Decisión
+
+- El visor lee el tipo de geometría de la columna en el `DescribeFeatureType`. Si la capa admite un solo tipo, lo fija y deshabilita los otros; si la columna es multigeometría, convierte lo dibujado antes de armar el WFS-T (`frontend/src/features/admin-visor/ogc.ts`).
+- El formulario de alta oculta los atributos técnicos del IGN (los mismos que ya ocultaba la consulta), salvo que la base los exija, y muestra sus nombres legibles. `FORMULARIOS` en `catalogo.ts` agrega campos obligatorios y listas de valores por capa. Para `localidades`, `nombre` y `tipo` son obligatorios y `tipo` se elige entre las clases de su estilo.
+- Una capa editable del IGN conserva su grupo del catálogo. La capa elegida por defecto es la primera de `GEOSERVER_CAPAS_EDITABLES`.
+- Qué capas se pueden editar sigue siendo configuración de cada instalación. El valor por defecto no cambia (`elementos_relevados`). Django mantiene el control de ADR-0016: solo `Insert` y solo en esas capas.
+
+### Consecuencias
+
+- Habilitar `localidades` se hace en el `.env` (`GEOSERVER_CAPAS_EDITABLES=elementos_relevados,localidades`), sin tocar GeoServer ni PostGIS: la tabla numera sola el `gid`.
+- Otra capa del IGN se puede habilitar igual. Si su estilo clasifica por un atributo, conviene sumarla a `FORMULARIOS` con sus valores para que el elemento se dibuje.
+- `scripts/cargar_capas_ign.py` recrea las tablas del IGN con `-overwrite`: una carga completa borra los elementos agregados a esas capas. `--solo-publicar` no los toca.
+- Los elementos agregados a `localidades` no entran en el análisis de la RN 11 hasta que se vuelva a correr `scripts/analisis_rn11_qgis.py`.
 
 # 6 Bitácora de trabajo
 
@@ -1183,6 +1218,35 @@ Unir en `develop` el trabajo hecho en paralelo: la rama local (visor con catálo
 - Quienes usaban `gisdb` tienen que cargar las capas en `postgis` con `cargar_capas_ign.py`.
 - Análisis del punto b y mapa del punto c.
 
+## 6.20 29/11/2026 — Entorno local actualizado y alta de elementos en capas del IGN
+
+*Asistencia técnica del proyecto · Decisiones: ADR-0018*
+
+### Objetivo
+
+Levantar `develop` en una instalación que venía de la versión con `gisdb`, y permitir el alta de elementos en una capa del IGN (`localidades`) además de `elementos_relevados`.
+
+### Trabajo realizado
+
+- Se cargaron las 47 capas en el servicio `postgis` con `scripts/cargar_capas_ign.py`, se corrió `scripts/analisis_rn11_qgis.py` con QGIS 4.2.3 y se publicaron sus capas con `scripts/publicar_analisis_rn11.py`. Los resultados coinciden con ADR-0017: 172,39 km, 360.983 habitantes hasta 10 km, 26.080 de 10 a 20 km y 21 puentes.
+- El visor fija el tipo de geometría según la columna de la capa y convierte a multigeometría antes del WFS-T (`ogc.ts`, `ui/panel-agregar.tsx`).
+- El formulario de alta oculta los atributos técnicos del IGN y usa los nombres legibles del catálogo. `FORMULARIOS` en `catalogo.ts` hace obligatorios `nombre` y `tipo` en `localidades` y ofrece `tipo` como lista con las clases de su estilo.
+- Una capa editable del IGN conserva su grupo en el catálogo, y la capa elegida por defecto para el alta es la primera de `GEOSERVER_CAPAS_EDITABLES`.
+- Nueva prueba e2e `agrega una localidad a una capa del IGN habilitada`: elige Localidades, verifica que solo admite puntos y que no aparecen atributos técnicos, exige `tipo`, guarda y comprueba en PostGIS que quedó `Localidad MULTIPOINT`. Borra su elemento al terminar. Se saltea si `localidades` no está habilitada, como en CI.
+- Pasaron `pnpm --dir frontend typecheck`, `check:colores` y las 7 pruebas de `e2e/pruebas/visor.spec.ts` contra el GeoServer y el PostGIS locales, con `localidades` habilitada.
+
+### Problemas y soluciones
+
+- `runserver` quedaba colgado sin mensajes en `migrate`. Con `DB_HOST=localhost`, Windows prueba primero `::1`; Compose publica los puertos solo en `127.0.0.1` y psycopg no tiene tiempo de espera. Se resolvió con `DB_HOST=127.0.0.1` en el `.env`.
+- El visor no listaba capas. El volumen `datos_geoserver` de la versión anterior tenía las 47 capas en el almacén `sig_ign2011` (host `gisdb`, que ya no existe), y la publicación en el almacén nuevo `sig_ign` devolvía 500 porque los nombres estaban ocupados. Se borró ese almacén (`DELETE /rest/workspaces/ign/datastores/sig_ign2011?recurse=true`) y se republicó con `cargar_capas_ign.py --solo-publicar`.
+- Se probó en una tabla temporal MultiPoint que GeoServer rechaza un `gml:Point` en el Insert y acepta un `gml:MultiPoint` (ADR-0018). La tabla y su capa se borraron después de la prueba.
+- Las pruebas e2e necesitaban la versión de Chromium de la Playwright instalada; se instaló con `pnpm --dir e2e instalar-navegadores`.
+
+### Pendientes
+
+- Quien actualice desde la versión con `gisdb` tiene que borrar el almacén `sig_ign2011` de GeoServer antes de publicar; si no, el visor queda sin capas.
+- No se probó el alta en otras capas del IGN ni con líneas o polígonos sobre columnas multigeometría.
+
 # 7 Riesgos y pendientes
 
 ## 7.1 Riesgos
@@ -1206,6 +1270,8 @@ Tabla: Riesgos identificados
 - Django lee el análisis de la RN 11 desde PostGIS (`apps/administracion/postgis.py`). El cálculo se hace en QGIS con `scripts/analisis_rn11_qgis.py` (ADR-0017).
 - [PENDIENTE] Revisar con el grupo el informe del punto b (`docs/tpi/punto-b/salida/informe-punto-b.pdf`) y el video antes de la entrega.
 - La carga de elementos usa WFS-T sobre `elementos_relevados` en PostGIS, servida por GeoServer (ADR-0016): la capa queda en PostGIS, que era la duda abierta sobre Relevamientos.
+- El alta también puede habilitarse en capas del IGN con `GEOSERVER_CAPAS_EDITABLES` (ADR-0018; probado con `localidades`). Una carga completa con `cargar_capas_ign.py` recrea esas tablas y borra lo agregado; usar `--solo-publicar`.
+- Quien venga de la versión con `gisdb` tiene que borrar el almacén `sig_ign2011` de GeoServer antes de publicar; si no, el visor queda sin capas (registro 2026-11-29).
 
 # 8 Glosario
 

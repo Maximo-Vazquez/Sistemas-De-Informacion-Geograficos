@@ -21,3 +21,5 @@ Tabla: Riesgos identificados
 - Django lee el análisis de la RN 11 desde PostGIS (`apps/administracion/postgis.py`). El cálculo se hace en QGIS con `scripts/analisis_rn11_qgis.py` (ADR-0017).
 - [PENDIENTE] Revisar con el grupo el informe del punto b (`docs/tpi/punto-b/salida/informe-punto-b.pdf`) y el video antes de la entrega.
 - La carga de elementos usa WFS-T sobre `elementos_relevados` en PostGIS, servida por GeoServer (ADR-0016): la capa queda en PostGIS, que era la duda abierta sobre Relevamientos.
+- El alta también puede habilitarse en capas del IGN con `GEOSERVER_CAPAS_EDITABLES` (ADR-0018; probado con `localidades`). Una carga completa con `cargar_capas_ign.py` recrea esas tablas y borra lo agregado; usar `--solo-publicar`.
+- Quien venga de la versión con `gisdb` tiene que borrar el almacén `sig_ign2011` de GeoServer antes de publicar; si no, el visor queda sin capas (registro 2026-11-29).
