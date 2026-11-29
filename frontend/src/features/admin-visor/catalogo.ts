@@ -1,5 +1,6 @@
 // Catálogo del SIG IGN 250 para el visor: grupos, nombres legibles, nombres de campos y temas.
 // Los nombres técnicos (tablas y atributos del IGN) nunca se muestran tal cual al usuario.
+import type { CampoCapa } from "./types"
 
 const GRUPOS: { titulo: string; patron: RegExp }[] = [
   { titulo: "Análisis RN 11", patron: /^rn11_/ },
@@ -21,9 +22,10 @@ const GRUPO_OTRAS = "Otras capas"
 // Orden de dibujo por defecto: los primeros grupos quedan abajo.
 export const ORDEN_GRUPOS = [...GRUPOS.map((grupo) => grupo.titulo), GRUPO_OTRAS, GRUPO_RELEVAMIENTO]
 
+// Una capa del IGN habilitada para el alta conserva su grupo; solo las capas propias van a Relevamiento.
 export function grupoDeCapa(nombre: string, editable: boolean) {
-  if (editable) return GRUPO_RELEVAMIENTO
-  return GRUPOS.find((grupo) => grupo.patron.test(nombre))?.titulo ?? GRUPO_OTRAS
+  const grupo = GRUPOS.find((candidato) => candidato.patron.test(nombre))?.titulo
+  return grupo ?? (editable ? GRUPO_RELEVAMIENTO : GRUPO_OTRAS)
 }
 
 const TITULOS: Record<string, string> = {
@@ -190,6 +192,44 @@ export function atributos(propiedades: Record<string, unknown>): Atributo[] {
 }
 
 export const clavesDestacadas = (capa: string) => DESTACADOS[capa]
+
+// Alta de elementos en capas del IGN: campos obligatorios y valores admitidos. Las opciones son las
+// clases de su estilo (scripts/simbologia_ign.py): con otro valor el elemento se guardaría sin dibujarse.
+type Formulario = { obligatorios?: string[]; opciones?: Record<string, string[]> }
+const FORMULARIOS: Record<string, Formulario> = {
+  localidades: {
+    obligatorios: ["nombre", "tipo"],
+    opciones: {
+      tipo: [
+        "Localidad",
+        "Pueblo",
+        "Colonia",
+        "Barrio",
+        "Villa",
+        "Ciudad",
+        "Cabecera de Partido o Departamento",
+        "Capital de Provincia",
+        "Capital de Nación",
+        "Lugar o Paraje",
+        "Caserío",
+      ],
+    },
+  },
+}
+
+// Campos del formulario de alta: sin los técnicos del IGN (salvo que la base los exija), con nombre
+// legible y con las reglas de FORMULARIOS.
+export function camposDelFormulario(capa: string, campos: Omit<CampoCapa, "etiqueta">[]): CampoCapa[] {
+  const formulario = FORMULARIOS[capa] ?? {}
+  return campos
+    .filter((campo) => campo.obligatorio || !OCULTOS.test(campo.nombre))
+    .map((campo) => ({
+      ...campo,
+      etiqueta: etiquetaDe(campo.nombre),
+      obligatorio: campo.obligatorio || Boolean(formulario.obligatorios?.includes(campo.nombre)),
+      opciones: formulario.opciones?.[campo.nombre],
+    }))
+}
 
 export function atributosDestacados(capa: string, propiedades: Record<string, unknown>) {
   const todos = atributos(propiedades).filter((atributo) => atributo.clave !== "nombre")

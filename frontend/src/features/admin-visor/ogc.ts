@@ -2,12 +2,13 @@ import Feature from "ol/Feature"
 import GeoJSON from "ol/format/GeoJSON"
 import WFS from "ol/format/WFS"
 import WMSCapabilities from "ol/format/WMSCapabilities"
+import { LineString, MultiLineString, MultiPoint, MultiPolygon, Point, Polygon } from "ol/geom"
 import type { Geometry } from "ol/geom"
 import ImageWMS from "ol/source/ImageWMS"
 import type { Coordinate } from "ol/coordinate"
 import type { Extent } from "ol/extent"
-import { grupoDeCapa, ORDEN_GRUPOS, tituloDeCapa } from "./catalogo"
-import type { CampoCapa, CapaWms, EsquemaCapa, GrupoResultados, TipoCampo } from "./types"
+import { camposDelFormulario, grupoDeCapa, ORDEN_GRUPOS, tituloDeCapa } from "./catalogo"
+import type { CapaWms, EsquemaCapa, GrupoResultados, TipoCampo } from "./types"
 
 // Servicios OGC de GeoServer: WMS (capas, leyenda, consulta por punto) y WFS (consulta por
 // rectángulo, esquema de atributos e inserción WFS-T). Todo en EPSG:3857, la proyección del mapa.
@@ -145,7 +146,7 @@ export async function describirCapa(wfsUrl: string, capa: string, signal?: Abort
   const propiedades: { name: string; type: string; localType: string; nillable: boolean }[] =
     datos.featureTypes?.[0]?.properties ?? []
   const geometria = propiedades.find((propiedad) => propiedad.type.startsWith("gml:"))
-  const campos: CampoCapa[] = propiedades
+  const campos = propiedades
     .filter((propiedad) => propiedad !== geometria)
     .map((propiedad) => ({
       nombre: propiedad.name,
@@ -157,8 +158,25 @@ export async function describirCapa(wfsUrl: string, capa: string, signal?: Abort
     espacioUri: datos.targetNamespace,
     prefijo: datos.targetPrefix,
     campoGeometria: geometria?.name ?? "geom",
-    campos,
+    geometria: tipoDeColumna(geometria?.localType),
+    campos: camposDelFormulario(capa, campos),
   }
+}
+
+// "MultiPoint" → punto en columna multi; "Geometry" (elementos_relevados) → cualquier tipo.
+function tipoDeColumna(tipoGml = ""): EsquemaCapa["geometria"] {
+  const multi = tipoGml.startsWith("Multi")
+  const simple = multi ? tipoGml.slice("Multi".length) : tipoGml
+  const tipo = (["Point", "LineString", "Polygon"] as const).find((candidato) => candidato === simple) ?? null
+  return { tipo, multi: multi && tipo !== null }
+}
+
+// Las capas del IGN guardan multigeometrías: un punto dibujado se envía como multipunto de un elemento.
+function comoMulti(geometria: Geometry): Geometry {
+  if (geometria instanceof Point) return new MultiPoint([geometria.getCoordinates()])
+  if (geometria instanceof LineString) return new MultiLineString([geometria.getCoordinates()])
+  if (geometria instanceof Polygon) return new MultiPolygon([geometria.getCoordinates()])
+  return geometria
 }
 
 function convertir(valor: string, tipo: TipoCampo) {
@@ -181,7 +199,7 @@ export async function insertarElemento(
 ) {
   const feature = new Feature()
   feature.setGeometryName(esquema.campoGeometria)
-  feature.setGeometry(geometria)
+  feature.setGeometry(esquema.geometria.multi ? comoMulti(geometria) : geometria)
   for (const campo of esquema.campos) {
     const valor = valores[campo.nombre]?.trim()
     if (valor) feature.set(campo.nombre, convertir(valor, campo.tipo))

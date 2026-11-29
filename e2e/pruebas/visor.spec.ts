@@ -6,13 +6,16 @@ import { raizProyecto } from "../utilidades/django"
 const GEOSERVER = process.env.GEOSERVER_URL ?? "http://localhost:8085/geoserver"
 const NOMBRE_PRUEBA = "Prueba e2e del visor"
 
-function borrarElementosDePrueba() {
-  execFileSync(
+function consultarPostgis(sql: string) {
+  return execFileSync(
     "docker",
-    ["compose", "exec", "-T", "postgis", "psql", "-U", "sig_ign", "-d", "sig_ign", "-c",
-      `DELETE FROM elementos_relevados WHERE nombre = '${NOMBRE_PRUEBA}'`],
-    { cwd: raizProyecto, stdio: "ignore" },
-  )
+    ["compose", "exec", "-T", "postgis", "psql", "-U", "sig_ign", "-d", "sig_ign", "-At", "-c", sql],
+    { cwd: raizProyecto, encoding: "utf8" },
+  ).trim()
+}
+
+function borrarElementosDePrueba(tabla = "elementos_relevados") {
+  consultarPostgis(`DELETE FROM ${tabla} WHERE nombre = '${NOMBRE_PRUEBA}'`)
 }
 
 test.describe("Visor", () => {
@@ -104,6 +107,36 @@ test.describe("Visor", () => {
       await expect(page.getByRole("button", { name: "Ocultar Elementos relevados" })).toBeVisible()
     } finally {
       borrarElementosDePrueba()
+    }
+  })
+
+  // Solo si localidades está en GEOSERVER_CAPAS_EDITABLES (.env local; en CI no lo está).
+  test("agrega una localidad a una capa del IGN habilitada", async ({ page }) => {
+    await page.keyboard.press("a")
+    const panel = page.getByRole("region", { name: "Agregar elemento" })
+    const capa = panel.getByRole("combobox", { name: "Capa" })
+    const habilitada = (await capa.count()) > 0 && (await capa.locator("option", { hasText: "Localidades" }).count()) > 0
+    test.skip(!habilitada, "localidades no está habilitada para el alta")
+    borrarElementosDePrueba("localidades")
+    try {
+      await capa.selectOption({ label: "Localidades" })
+      await expect(panel.getByText("Esta capa solo admite elementos de tipo punto.")).toBeVisible()
+      await expect(panel.getByRole("button", { name: "Línea" })).toBeDisabled()
+      const mapa = page.getByRole("region", { name: "Mapa" })
+      const caja = (await mapa.boundingBox())!
+      await mapa.click({ position: { x: caja.width * 0.6, y: caja.height * 0.55 } })
+      await expect(panel.getByRole("combobox", { name: "Tipo" })).toBeVisible()
+      await expect(panel.getByRole("textbox", { name: /Igds/ })).toHaveCount(0)
+      await panel.getByRole("textbox", { name: "Nombre" }).fill(NOMBRE_PRUEBA)
+      await panel.getByRole("button", { name: "Guardar elemento" }).click()
+      await expect(panel.getByText("Completá este campo.")).toBeVisible()
+      await panel.getByRole("combobox", { name: "Tipo" }).selectOption("Localidad")
+      await panel.getByRole("button", { name: "Guardar elemento" }).click()
+      await expect(page.getByText(/Elemento guardado en Localidades/)).toBeVisible()
+      const guardada = consultarPostgis(`SELECT tipo || ' ' || GeometryType(geom) FROM localidades WHERE nombre = '${NOMBRE_PRUEBA}'`)
+      expect(guardada).toBe("Localidad MULTIPOINT")
+    } finally {
+      borrarElementosDePrueba("localidades")
     }
   })
 })

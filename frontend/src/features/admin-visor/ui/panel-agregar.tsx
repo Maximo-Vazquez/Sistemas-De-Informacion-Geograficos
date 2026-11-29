@@ -21,9 +21,6 @@ const GEOMETRIAS: { id: TipoGeometria; etiqueta: string; icono: typeof MapPin; a
 ]
 
 const hoy = () => new Date().toISOString().slice(0, 10)
-const NOMBRES: Record<string, string> = { categoria: "Categoría", descripcion: "Descripción" }
-const etiqueta = (campo: CampoCapa) =>
-  NOMBRES[campo.nombre] ?? campo.nombre.charAt(0).toUpperCase() + campo.nombre.slice(1).replaceAll("_", " ")
 
 function Campo({ campo, valor, error, onCambiar }: {
   campo: CampoCapa
@@ -44,10 +41,19 @@ function Campo({ campo, valor, error, onCambiar }: {
   return (
     <Field data-invalid={Boolean(error)}>
       <FieldLabel htmlFor={id}>
-        {etiqueta(campo)}
+        {campo.etiqueta}
         {campo.obligatorio && <span aria-hidden="true">*</span>}
       </FieldLabel>
-      {largo ? (
+      {campo.opciones ? (
+        <NativeSelect {...comunes} onChange={(evento) => onCambiar(evento.target.value)}>
+          <NativeSelectOption value="">Elegí una opción</NativeSelectOption>
+          {campo.opciones.map((opcion) => (
+            <NativeSelectOption key={opcion} value={opcion}>
+              {opcion}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      ) : largo ? (
         <Textarea {...comunes} rows={3} onChange={(evento) => onCambiar(evento.target.value)} />
       ) : (
         <Input
@@ -99,6 +105,12 @@ export function PanelAgregar(props: Props) {
       .catch(() => !control.signal.aborted && setErrorEsquema("No se pudieron leer los campos de la capa."))
     return () => control.abort()
   }, [capa, props.wfsUrl])
+
+  // Las capas del IGN admiten un solo tipo de geometría (localidades: punto); se fija al elegirla.
+  const tipoFijo = esquema?.capa === capa ? esquema.geometria.tipo : null
+  useEffect(() => {
+    if (tipoFijo && tipoFijo !== tipo) onTipo(tipoFijo)
+  }, [tipoFijo, tipo, onTipo])
 
   if (capas.length === 0) {
     return (
@@ -171,11 +183,20 @@ export function PanelAgregar(props: Props) {
               onValueChange={(valor) => valor[0] && onTipo(valor[0] as TipoGeometria)}
             >
               {GEOMETRIAS.map(({ id, etiqueta: texto, icono: Icono }) => (
-                <ToggleGroupItem key={id} value={id} className="flex-1" size="sm">
+                <ToggleGroupItem
+                  key={id}
+                  value={id}
+                  className="flex-1"
+                  size="sm"
+                  disabled={Boolean(tipoFijo) && id !== tipoFijo}
+                >
                   <Icono /> {texto}
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
+            {tipoFijo && (
+              <p className="text-xs text-muted-foreground">Esta capa solo admite elementos de tipo {GEOMETRIAS.find((g) => g.id === tipoFijo)?.etiqueta.toLowerCase()}.</p>
+            )}
           </Field>
         </FieldGroup>
         {!geometria && (

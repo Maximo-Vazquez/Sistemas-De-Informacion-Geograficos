@@ -54,7 +54,9 @@ export function VisorPage({ data }: { data: VisorData }) {
     leerCapas(geoserver.wmsUrl, data.capasEditables, control.signal)
       .then((resultado) => {
         setEstado({ tipo: "listo", capas: resultado })
-        setCapaEditable(resultado.find((capa) => capa.editable)?.nombre ?? "")
+        // Por defecto, la primera de GEOSERVER_CAPAS_EDITABLES que esté publicada.
+        const publicadas = new Set(resultado.map((capa) => capa.nombre))
+        setCapaEditable(data.capasEditables.find((nombre) => publicadas.has(nombre)) ?? "")
       })
       .catch(() => !control.signal.aborted && setEstado({ tipo: "error" }))
     return () => control.abort()

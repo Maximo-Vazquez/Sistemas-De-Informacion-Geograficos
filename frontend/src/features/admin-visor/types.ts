@@ -28,15 +28,19 @@ export type Consulta =
 
 export type TipoCampo = "texto" | "entero" | "numero" | "fecha" | "booleano"
 
-export type CampoCapa = { nombre: string; tipo: TipoCampo; obligatorio: boolean }
+// `opciones`: valores admitidos (se elige de una lista en lugar de escribirlo).
+export type CampoCapa = { nombre: string; etiqueta: string; tipo: TipoCampo; obligatorio: boolean; opciones?: string[] }
+
+export type TipoGeometria = "Point" | "LineString" | "Polygon"
 
 // Lo que hace falta para insertar en una capa por WFS-T (DescribeFeatureType).
+// `geometria.tipo` es null si la columna admite cualquier geometría; `multi`, si la columna es
+// MultiPoint/MultiLineString/MultiPolygon (las capas del IGN), que no acepta geometrías simples.
 export type EsquemaCapa = {
   capa: string
   espacioUri: string
   prefijo: string
   campoGeometria: string
+  geometria: { tipo: TipoGeometria | null; multi: boolean }
   campos: CampoCapa[]
 }
-
-export type TipoGeometria = "Point" | "LineString" | "Polygon"

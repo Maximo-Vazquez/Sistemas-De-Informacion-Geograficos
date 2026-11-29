@@ -35,6 +35,8 @@ Para seguir con Google y volver al visor: http://localhost:8000/accounts/google/
 
 El visor arma una transacción WFS-T y la envía a Django, que solo acepta inserciones en las capas de `GEOSERVER_CAPAS_EDITABLES` y la reenvía a GeoServer con sus credenciales (ADR-0016). El elemento se guarda en la tabla `elementos_relevados` de PostGIS.
 
+También se pueden agregar elementos a una capa del IGN sumándola en el `.env`, por ejemplo `GEOSERVER_CAPAS_EDITABLES=elementos_relevados,localidades`, y reiniciando Django (ADR-0018). El visor fija el tipo de geometría de la capa y muestra solo sus atributos útiles. Una carga completa con `cargar_capas_ign.py` recrea las tablas del IGN y borra lo agregado; `--solo-publicar` no lo toca.
+
 ### Capas IGN y bases de datos
 
 El servicio `db` guarda las cuentas y sesiones de Django en PostgreSQL. `postgis` (base `sig_ign`, puerto 5433) guarda las 47 capas del IGN y `elementos_relevados`. GeoServer accede a `postgis` por la red de Compose y publica las capas en el espacio `ign` (ADR-0015).
