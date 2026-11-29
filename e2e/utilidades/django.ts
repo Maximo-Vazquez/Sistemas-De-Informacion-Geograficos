@@ -15,6 +15,9 @@ export const entornoE2E: Record<string, string> = {
   ...(process.env as Record<string, string>),
   DJANGO_SETTINGS_MODULE: "config.settings.e2e",
   PYTHONUTF8: "1",
+  // El asistente queda habilitado pero nunca llega a DeepSeek: sin la variable apunta a un puerto cerrado.
+  DEEPSEEK_API_KEY: "clave-e2e",
+  DEEPSEEK_BASE_URL: process.env.E2E_DEEPSEEK_BASE_URL ?? "http://127.0.0.1:9/v1",
 }
 
 export function ejecutarDjango(argumentos: string[]): void {

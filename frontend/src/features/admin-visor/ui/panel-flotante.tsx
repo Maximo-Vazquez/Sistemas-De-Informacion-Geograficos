@@ -22,7 +22,7 @@ export function PanelFlotante({
   return (
     <section
       aria-label={titulo}
-      className="pointer-events-auto flex max-h-full w-full flex-col overflow-hidden rounded-xl border bg-background/95 shadow-lg backdrop-blur-md md:w-[23rem]"
+      className="pointer-events-auto flex max-h-full w-full flex-col overflow-hidden rounded-xl border bg-background/95 shadow-lg backdrop-blur-md md:w-[23rem] md:max-w-full"
     >
       <header className="flex items-start gap-3 p-3">
         <IconTile size="sm">{icono}</IconTile>

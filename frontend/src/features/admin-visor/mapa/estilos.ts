@@ -60,6 +60,36 @@ export function estiloDibujo() {
   return [halo(), estiloGeneral("success", 2.5, 0.2)]
 }
 
+// Resultados de los análisis del asistente: área de influencia, origen, uniones y elementos hallados.
+export function estiloAnalisis(feature: FeatureLike) {
+  const rol = feature.get("rol")
+  const base =
+    rol === "area"
+      ? [estiloGeneral("primary", 2, 0.22, [6, 4])]
+      : rol === "conexion"
+        ? [estiloGeneral("warning", 2, 0.1, [8, 6])]
+        : rol === "origen"
+          ? [halo(), estiloGeneral("primary", 3, 0.1)]
+          : [halo(), estiloGeneral("success", 2.5, 0.25)]
+  const etiqueta = feature.get("etiqueta")
+  if (etiqueta) {
+    base.push(
+      new Style({
+        text: new Text({
+          text: etiqueta,
+          offsetY: -15,
+          overflow: true,
+          font: "600 11px 'Inter Variable', sans-serif",
+          fill: new Fill({ color: tokenColor("foreground") }),
+          backgroundFill: new Fill({ color: tokenColor("background", 0.9) }),
+          padding: [2, 4, 2, 4],
+        }),
+      }),
+    )
+  }
+  return base
+}
+
 // Puntero mientras se dibuja o se mide.
 export function estiloPuntero(token: string) {
   return () =>

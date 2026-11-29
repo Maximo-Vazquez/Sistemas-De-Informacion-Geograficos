@@ -30,7 +30,7 @@ encabezado:
   - Bitácora técnica
 
 # SemVer: major al cerrar una entrega, minor por contenido nuevo, patch por correcciones.
-version: 0.14.0
+version: 0.15.0
 versiones:
   - version: 0.1.0
     fecha: 2026-10-22
@@ -119,3 +119,7 @@ versiones:
       - Análisis de la RN 11 en PostGIS y QGIS con resultados validados (ADR-0017)
       - Resultados en el panel y en el visor (tema Obra RN 11)
       - Informe del punto b en PDF con figuras, tablas y referencias, y video explicativo
+  - version: 0.15.0
+    fecha: 2026-11-29
+    cambios:
+      - Asistente conversacional del visor con DeepSeek y diez herramientas, con análisis espaciales y alta asistida (ADR-0018)

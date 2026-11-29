@@ -38,6 +38,11 @@ POSTGIS = {
     "password": env_str("POSTGIS_PASSWORD", "sig_ign"),
 }
 
+# Asistente del visor (ADR-0018): DeepSeek con llamadas a herramientas. Sin clave, el chat avisa.
+DEEPSEEK_API_KEY = env_str("DEEPSEEK_API_KEY", "")
+DEEPSEEK_MODEL = env_str("DEEPSEEK_MODEL", "deepseek-flash")
+DEEPSEEK_BASE_URL = env_str("DEEPSEEK_BASE_URL", "https://api.deepseek.com/v1")
+
 INSTALLED_APPS = [
     # Primero: su runserver (migra y compila el frontend) reemplaza al de staticfiles.
     "apps.core",
@@ -56,6 +61,7 @@ INSTALLED_APPS = [
     # Apps del proyecto
     "apps.cuentas",
     "apps.administracion",
+    "apps.asistente",
 ]
 
 MIDDLEWARE = [

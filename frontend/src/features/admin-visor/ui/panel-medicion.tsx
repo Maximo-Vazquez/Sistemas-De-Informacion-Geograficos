@@ -65,7 +65,7 @@ export function PanelMedicion({ mediciones, enCurso, onEliminar, onLimpiar }: {
             )}
           </>
         )}
-        <p className="text-xs text-muted-foreground">Distancia geodésica sobre el elipsoide WGS84.</p>
+        <p className="text-xs text-muted-foreground">Distancia geodésica sobre una esfera con el radio medio de la Tierra.</p>
       </div>
     </PanelFlotante>
   )

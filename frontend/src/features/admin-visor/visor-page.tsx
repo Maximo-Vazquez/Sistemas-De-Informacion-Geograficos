@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { useDjangoMessages } from "@/lib/use-django-messages"
 import { cn } from "@/lib/utils"
+import { AsistenteVisor, BotonAsistente } from "./asistente/asistente-visor"
+import { useMapaAsistente } from "./asistente/use-mapa-asistente"
 import { CAPAS_INICIALES } from "./catalogo"
 import { useConsulta } from "./herramientas/use-consulta"
 import { useDibujo } from "./herramientas/use-dibujo"
@@ -43,6 +45,7 @@ export function VisorPage({ data }: { data: VisorData }) {
   const [tipoGeometria, setTipoGeometria] = useState<TipoGeometria>("Point")
   const [catalogoAbierto, setCatalogoAbierto] = useState(false)
   const [detalleId, setDetalleId] = useState<string | null>(null)
+  const [asistenteAbierto, setAsistenteAbierto] = useState(false)
 
   const capas = estado.tipo === "listo" ? estado.capas : SIN_CAPAS
   const activas = useCapasActivas(capas)
@@ -116,7 +119,14 @@ export function VisorPage({ data }: { data: VisorData }) {
     return () => window.removeEventListener("keydown", alTeclear)
   }, [cambiarHerramienta])
 
+  const asistente = useMapaAsistente({
+    base: { mapa, capas, activas, medir: medicion.agregar },
+    alta: { herramienta, cambiarHerramienta, setCapaEditable, setTipoGeometria, precargar: dibujo.precargar },
+    cerrarChat: () => setAsistenteAbierto(false),
+  })
+
   const alGuardar = (capa: string) => {
+    asistente.olvidarPropuesta()
     refrescarCapa(capa)
     activas.agregar(capa)
     if (activas.ocultas.has(capa)) activas.alternarVisible(capa)
@@ -151,6 +161,7 @@ export function VisorPage({ data }: { data: VisorData }) {
         wfsUrl={geoserver.wfsUrl}
         transaccionUrl={data.transaccionUrl}
         csrf={data.csrf}
+        valoresIniciales={asistente.valoresIniciales}
       />
     ) : consultando && !conGlobo && !conTabla ? (
       <EstadoConsulta consulta={consulta.consulta} tipo={herramienta} capasConsultadas={activas.visibles.length} />
@@ -198,6 +209,7 @@ export function VisorPage({ data }: { data: VisorData }) {
               </Sheet>
               <BarraHerramientas herramienta={herramienta} onCambiar={cambiarHerramienta} />
               <ControlesZoom mapa={mapa} onInicio={verExtensionInicial} />
+              <BotonAsistente abierto={asistenteAbierto} onAlternar={() => setAsistenteAbierto(!asistenteAbierto)} />
             </div>
             {panelHerramienta && (
               <div className="pointer-events-none absolute inset-x-3 bottom-14 flex max-h-[45%] flex-col justify-end md:top-3 md:right-3 md:bottom-16 md:left-auto md:max-h-none md:justify-start">
@@ -207,6 +219,14 @@ export function VisorPage({ data }: { data: VisorData }) {
             <div className="absolute bottom-3 left-3 max-w-[calc(100%-1.5rem)]">
               <BarraEstado estado={estadoMapa} />
             </div>
+            <AsistenteVisor
+              abierto={asistenteAbierto}
+              onCerrar={() => setAsistenteAbierto(false)}
+              config={data.asistente}
+              csrf={data.csrf}
+              contexto={asistente.contexto}
+              hayDibujos={asistente.hayDibujos}
+            />
           </div>
           {conTabla && (
             <TablaAtributos

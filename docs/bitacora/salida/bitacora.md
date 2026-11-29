@@ -17,13 +17,14 @@
 | **Proyecto** | Visor SIG Chaco |
 | **Lugar de realización** | Universidad Tecnológica Nacional – Facultad Regional Resistencia<br>French 414, Resistencia, Chaco, Argentina. |
 | **Nombre del documento** | Bitácora técnica – Visor SIG Chaco |
-| **Versión/Edición** | 0.14.0 |
-| **Fecha de versión** | 19/11/2026 |
+| **Versión/Edición** | 0.15.0 |
+| **Fecha de versión** | 29/11/2026 |
 
 ## Control de versiones
 
 | Versión | Fecha | Cambios |
 |---|---|---|
+| 0.15.0 | 29/11/2026 | Asistente conversacional del visor con DeepSeek y diez herramientas, con análisis espaciales y alta asistida (ADR-0018) |
 | 0.14.0 | 19/11/2026 | Análisis de la RN 11 en PostGIS y QGIS con resultados validados (ADR-0017); Resultados en el panel y en el visor (tema Obra RN 11); Informe del punto b en PDF con figuras, tablas y referencias, y video explicativo |
 | 0.13.0 | 19/11/2026 | Unión en develop de las ramas del visor, la carga IGN y la simbología; Visor con catálogo de capas, orden arrastrable, globo, detalle y tabla de atributos; Carga de elementos por WFS-T a través de Django en elementos_relevados (ADR-0016); Carga única con cargar_capas_ign.py y simbología de las 47 capas (ADR-0015); Django se ejecuta con runserver; se retiran el Dockerfile y el contenedor web |
 | 0.12.0 | 19/11/2026 | Simbología por clases de las 47 capas IGN generada por script (ADR-0014); Leyenda del visor transparente y con el color de texto del tema; Consigna a.3 completa |
@@ -120,6 +121,7 @@ Tabla: Tecnologías en uso
 | Carga de capas | GDAL ogr2ogr (Docker) | 3.11.3 | Shapefiles a PostGIS (`scripts/cargar_capas_ign.py`) |
 | Servidor de mapas | GeoServer (Docker) | 2.27.2 | Servicios WMS y WFS de las capas (ADR-0008) |
 | Biblioteca de mapas | OpenLayers | 10.6.1 | Visor web de Administración (ADR-0009) |
+| Asistente del visor | DeepSeek con el SDK `openai` | deepseek-flash / 3.60.0 | Chat con llamadas a herramientas del mapa y consultas (ADR-0018) |
 | Listas ordenables | dnd-kit | 6.3.1 | Orden de las capas en el visor |
 | Análisis espacial | SQL de PostGIS + Procesamiento de QGIS (PyQGIS) | 3.5 / 4.2.2 | Punto b: traza, áreas, población y puentes (ADR-0017) |
 | Estilos de capas | SLD 1.0 (`scripts/simbologia_ign.py`) | — | Simbología y leyenda por clases de las 47 capas (ADR-0014) |
@@ -167,6 +169,7 @@ Tabla: Resumen de decisiones
 | ADR-0015 | PostGIS en Docker y carga única de las capas del SIG IGN 250 | aceptada | 19/11/2026 |
 | ADR-0016 | Carga de elementos por WFS-T a través de Django en una capa de PostGIS | aceptada | 19/11/2026 |
 | ADR-0017 | Método del análisis de la RN 11 (punto b) | aceptada | 19/11/2026 |
+| ADR-0018 | Asistente conversacional del visor con DeepSeek | aceptada | 29/11/2026 |
 
 ## 5.1 ADR-0001 — Django con allauth y login de Google estándar
 
@@ -599,6 +602,39 @@ La consigna b pide el largo de la RN 11 en el Chaco, la población a 10 km y de 
 - Resultado: 172,39 km; 360.983 habitantes hasta 10 km y 26.080 de 10 a 20 km; 21 puentes. El SQL inicial y QGIS coincidían en todas las filas antes de quitar el SQL.
 - El análisis se repite con dos comandos (QGIS y publicación) y alimenta el visor (capas `rn11_*` en GeoServer), el panel y el informe sin copiar números a mano.
 - Limitaciones aceptadas: población del Censo 2001, solo 15 de 36 localidades del Chaco con dato, localidades representadas como puntos, y el cruce del Río de Oro sin punto de puente en la capa del IGN.
+
+## 5.18 ADR-0018 — Asistente conversacional del visor con DeepSeek
+
+*Estado: aceptada · Fecha: 29/11/2026*
+
+### Contexto
+
+El grupo quiere sumar un chat que use las herramientas del visor: mostrar capas, ir a un lugar y consultar los datos. La consigna del TPI no lo exige. El equipo ya tenía un chat con llamadas a herramientas en su proyecto `chatbotOperativa` (Django y DeepSeek).
+
+### Opciones consideradas
+
+- Claude con Managed Agents o con la Messages API.
+- Reutilizar la base de `chatbotOperativa`: DeepSeek con el SDK de OpenAI, ciclo de herramientas y streaming.
+- Para las acciones del mapa: pausar el ciclo hasta que el navegador responda, o validar en Django y enviar la acción por el mismo streaming sin esperar respuesta.
+
+### Decisión
+
+- Se adapta la base de `chatbotOperativa` en la app `apps/asistente`, con DeepSeek (`openai` 3.60.0). La clave va en `DEEPSEEK_API_KEY` del `.env` y nunca llega al navegador.
+- Diez herramientas: `activar_capas`, `ir_a_lugar`, `analisis_rn11`, `consultar_elementos`, `medir_distancia`, `elementos_a_distancia`, `mas_cercano`, `cruces_con_ruta`, `largo_en_chaco` y `preparar_elemento`.
+- Los análisis espaciales son consultas fijas de PostGIS en POSGAR 2007 faja 5 (como ADR-0017). El modelo elige la herramienta y sus parámetros; no escribe SQL.
+- El alta desde el chat solo completa el formulario del visor: se guarda cuando la persona aprieta **Guardar elemento**, por la transacción WFS-T existente (ADR-0016).
+- La distancia se calcula en Django sobre la esfera, como en la herramienta manual (`ol/sphere`), para que el chat y el mapa muestren el mismo número.
+- Django valida cada llamada y consulta PostGIS en modo de solo lectura, con parámetros y con las tablas limitadas al catálogo de capas.
+- Las acciones del mapa viajan como eventos del streaming y el navegador las aplica. El modelo no recibe confirmación del mapa.
+- El asistente no guarda, edita ni borra elementos. Las distancias son en línea recta, no por camino.
+- El chat se rehace en React con los componentes del proyecto. La conversación (8 intercambios como máximo) se guarda en la sesión.
+
+### Consecuencias
+
+- Los mensajes, el catálogo de capas y los resultados de las consultas se envían a DeepSeek, un servicio externo y pago.
+- Cualquier cuenta de Google que entre a Administración puede usar el chat y consumir saldo. Si se publica la aplicación, hay que restringirlo.
+- Las respuestas pueden tener errores: el panel lo avisa y los datos se contrastan con el panel y el visor.
+- Para sumar una herramienta se crea su módulo en `apps/asistente/herramientas/` y se agrega al registro.
 
 # 6 Bitácora de trabajo
 
@@ -1183,6 +1219,49 @@ Unir en `develop` el trabajo hecho en paralelo: la rama local (visor con catálo
 - Quienes usaban `gisdb` tienen que cargar las capas en `postgis` con `cargar_capas_ign.py`.
 - Análisis del punto b y mapa del punto c.
 
+## 6.20 29/11/2026 — Asistente conversacional del visor
+
+*EmaZaracho · Decisiones: ADR-0018*
+
+### Objetivo
+
+Agregar al visor un chat que use sus herramientas, a partir del chat del proyecto `chatbotOperativa` del equipo.
+
+### Trabajo realizado
+
+- App `apps/asistente`: ciclo de herramientas con streaming (SSE), conexión con DeepSeek, cuatro herramientas y conversación en la sesión. Rutas en `/administracion/visor/asistente/`.
+- `apps/administracion/postgis.py`: consultas con parámetros y tiempo máximo de 15 s.
+- Visor: botón **Asistente** en la columna de herramientas y panel de chat en `frontend/src/features/admin-visor/asistente/`. Aplica las acciones de capas y de centrado.
+- Variables `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL` y `DEEPSEEK_BASE_URL` en `.env.example`; dependencia `openai` en `requirements.txt`.
+- Pruebas: `apps/asistente/tests.py` y `e2e/pruebas/asistente.spec.ts`.
+- Quinta herramienta, `medir_distancia`: mide en línea recta entre 2 a 6 localidades y dibuja la línea en la herramienta **Medir distancia**.
+- La búsqueda de localidades compara la provincia sin tildes ni mayúsculas.
+- Cuatro herramientas espaciales (`elementos_a_distancia`, `mas_cercano`, `cruces_con_ruta` y `largo_en_chaco`) en `apps/asistente/selectors_espaciales.py`, con una capa propia en el mapa para resaltar los resultados.
+- `preparar_elemento`: completa el formulario de **Agregar elemento** sin guardar.
+- Las búsquedas por distancia y cercanía filtran por nombre o tipo y devuelven el tipo: el modelo había afirmado que la capa de seguridad no distinguía comisarías, y hay una en el Chaco (a 398,8 km de Villa Ángela).
+- Control contra el análisis de QGIS: RN 11 de 172,39 km, 360.983 habitantes a 10 km, 387.063 a 20 km y 20 cursos de agua que cruzan la traza (en 21 puntos).
+- En las preguntas reales, el modelo sacó conclusiones sobre una capa a partir de pocos resultados: se ajustó la instrucción para que no lo haga.
+- El panel de medición decía calcular sobre el elipsoide WGS84; el texto ahora indica la esfera que usa `ol/sphere`.
+
+### Problemas y soluciones
+
+- En pantallas angostas el panel se salía del mapa: el panel flotante ahora respeta el ancho disponible.
+- El botón flotante a la derecha tapaba **Guardar elemento**: pasó a la columna de herramientas.
+- Las pruebas de navegador pedían una versión de Chromium no instalada: se corrieron con el Chrome instalado mediante una configuración temporal que no se versiona.
+
+### Verificación
+
+- `ruff check .`, 62 tests de Django, `typecheck` y `check:colores` en verde. Playwright: 17 pruebas del repositorio en verde, más un recorrido temporal con DeepSeek simulado que guardó y borró un elemento de prueba.
+- Herramientas probadas contra el PostGIS local. Recorrido completo (navegador, Django, SDK y PostGIS) con un DeepSeek simulado.
+- Con la clave cargada, DeepSeek no ofrecía `deepseek-v4-flash`: se cambió el modelo a `deepseek-flash`.
+- Preguntas reales verificadas: obra de la RN 11 (360.983 habitantes hasta 10 km) y distancias de Resistencia a Corrientes (16,71 km) y a Sáenz Peña (161,64 km).
+- El grupo confirmó que el asistente funciona en el visor antes de sumar la medición.
+
+### Pendientes
+
+- [PENDIENTE] Decidir con el grupo si el asistente se incluye en la entrega.
+- Los polígonos de departamentos no están en las capas: no se puede contar por departamento.
+
 # 7 Riesgos y pendientes
 
 ## 7.1 Riesgos
@@ -1195,6 +1274,7 @@ Tabla: Riesgos identificados
 | Cálculo de distancias y áreas en coordenadas geográficas | Alto | Reproyectar a un CRS métrico (POSGAR 2007, faja correspondiente) antes de medir y de generar buffers |
 | Categorías de población excluyentes (0–10 km y 10–20 km) mal calculadas | Medio | Usar anillos (buffer 20 km menos buffer 10 km) y documentar el criterio de asignación de localidades |
 | Credenciales de Google y de GeoServer | Medio | Guardarlas en el `.env` local; nunca en el repositorio |
+| El asistente envía mensajes y datos consultados a DeepSeek y consume saldo | Medio | Usarlo solo en local; restringir las cuentas antes de publicar la aplicación (ADR-0018) |
 | Administración abierta a cualquier cuenta de Google | Bajo | Aceptado para el TPI; agregar un permiso propio si se cargan datos sensibles |
 
 ## 7.2 Pendientes

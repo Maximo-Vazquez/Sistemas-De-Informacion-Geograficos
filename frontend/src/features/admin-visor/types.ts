@@ -1,6 +1,7 @@
 import type Feature from "ol/Feature"
 import type { Coordinate } from "ol/coordinate"
 import type { AdminPageData } from "@/components/admin/types"
+import type { AsistenteConfig } from "./asistente/types"
 
 export type GeoServerConfig = { url: string; workspace: string; wmsUrl: string; wfsUrl: string }
 
@@ -10,6 +11,7 @@ export type VisorData = AdminPageData & {
   extension: [number, number, number, number]
   capasEditables: string[]
   transaccionUrl: string
+  asistente: AsistenteConfig
 }
 
 // Capa publicada en GeoServer, ya ubicada en un grupo del catálogo.

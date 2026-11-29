@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from "react"
+import Feature from "ol/Feature"
 import type OlMap from "ol/Map"
 import Overlay from "ol/Overlay"
-import type { LineString } from "ol/geom"
+import { LineString } from "ol/geom"
 import { Draw } from "ol/interaction"
 import { unByKey } from "ol/Observable"
 import type { EventsKey } from "ol/events"
 import type VectorSource from "ol/source/Vector"
+import { fromLonLat } from "ol/proj"
 import { getLength } from "ol/sphere"
 import { estiloPuntero } from "../mapa/estilos"
 
@@ -23,6 +25,14 @@ export function formatearDistancia(valor: number) {
 export function useMedicion(mapa: OlMap | null, activa: boolean, fuente: VectorSource) {
   const [mediciones, setMediciones] = useState<Medicion[]>([])
   const [enCurso, setEnCurso] = useState<number | null>(null)
+
+  // Una medición terminada queda con su etiqueta en el mapa y en la lista del panel.
+  const registrar = useCallback((feature: Feature, distancia: number) => {
+    const id = crypto.randomUUID()
+    feature.setId(id)
+    feature.set("etiqueta", formatearDistancia(distancia))
+    setMediciones((actuales) => [...actuales, { id, metros: distancia }])
+  }, [])
 
   useEffect(() => {
     if (!mapa || !activa) return
@@ -45,11 +55,7 @@ export function useMedicion(mapa: OlMap | null, activa: boolean, fuente: VectorS
     })
     dibujo.on("drawend", (evento) => {
       if (escucha) unByKey(escucha)
-      const distancia = getLength(evento.feature.getGeometry() as LineString)
-      const id = crypto.randomUUID()
-      evento.feature.setId(id)
-      evento.feature.set("etiqueta", formatearDistancia(distancia))
-      setMediciones((actuales) => [...actuales, { id, metros: distancia }])
+      registrar(evento.feature, getLength(evento.feature.getGeometry() as LineString))
       setEnCurso(null)
       globo.setPosition(undefined)
     })
@@ -65,7 +71,19 @@ export function useMedicion(mapa: OlMap | null, activa: boolean, fuente: VectorS
       if (escucha) unByKey(escucha)
       setEnCurso(null)
     }
-  }, [mapa, activa, fuente])
+  }, [mapa, activa, fuente, registrar])
+
+  // Dibuja una medición ya calculada (la pide el asistente) y devuelve la extensión para encuadrarla.
+  const agregar = useCallback(
+    (puntos: [number, number][], distancia: number) => {
+      const linea = new LineString(puntos.map((punto) => fromLonLat(punto)))
+      const feature = new Feature(linea)
+      registrar(feature, distancia)
+      fuente.addFeature(feature)
+      return linea.getExtent()
+    },
+    [fuente, registrar],
+  )
 
   const eliminar = useCallback(
     (id: string) => {
@@ -81,5 +99,5 @@ export function useMedicion(mapa: OlMap | null, activa: boolean, fuente: VectorS
     setMediciones([])
   }, [fuente])
 
-  return { mediciones, enCurso, eliminar, limpiar }
+  return { mediciones, enCurso, agregar, eliminar, limpiar }
 }

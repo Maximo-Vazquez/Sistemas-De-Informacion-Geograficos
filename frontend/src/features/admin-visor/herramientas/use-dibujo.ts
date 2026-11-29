@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react"
+import Feature from "ol/Feature"
 import type OlMap from "ol/Map"
 import type { Geometry } from "ol/geom"
 import { Draw, Modify, Snap } from "ol/interaction"
@@ -15,6 +16,16 @@ export function useDibujo(mapa: OlMap | null, activo: boolean, tipo: TipoGeometr
     fuente.clear()
     setGeometria(null)
   }, [fuente])
+
+  // Carga una geometría ya armada (la propone el asistente) para revisarla antes de guardar.
+  const precargar = useCallback(
+    (propuesta: Geometry) => {
+      fuente.clear()
+      fuente.addFeature(new Feature(propuesta))
+      setGeometria(propuesta)
+    },
+    [fuente],
+  )
 
   useEffect(() => {
     if (!mapa || !activo || geometria) return
@@ -43,8 +54,12 @@ export function useDibujo(mapa: OlMap | null, activo: boolean, tipo: TipoGeometr
     if (!activo) descartar()
   }, [activo, descartar])
   useEffect(() => {
-    descartar()
-  }, [tipo, descartar])
+    setGeometria((actual) => {
+      if (!actual || actual.getType() === tipo) return actual
+      fuente.clear()
+      return null
+    })
+  }, [tipo, fuente])
 
-  return { geometria, descartar }
+  return { geometria, descartar, precargar }
 }

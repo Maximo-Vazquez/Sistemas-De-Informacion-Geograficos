@@ -3,6 +3,8 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_POST
 
+from apps.asistente.historial import datos_asistente
+
 from .selectors import datos_panel, datos_visor
 from .services import GeoServerNoDisponible, TransaccionInvalida, enviar_transaccion
 
@@ -16,7 +18,8 @@ def panel(request):
 @login_required
 def visor(request):
     """Visor de mapas con OpenLayers sobre los servicios WMS/WFS de GeoServer."""
-    return render(request, "administracion/visor.html", {"visor_app": datos_visor(request)})
+    datos = {**datos_visor(request), "asistente": datos_asistente(request.session)}
+    return render(request, "administracion/visor.html", {"visor_app": datos})
 
 
 @require_POST

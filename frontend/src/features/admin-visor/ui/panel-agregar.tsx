@@ -74,12 +74,14 @@ type Props = {
   wfsUrl: string
   transaccionUrl: string
   csrf: string
+  // Valores con los que arranca el formulario (los propone el asistente).
+  valoresIniciales?: Record<string, string>
 }
 
 // Carga de un elemento nuevo en 3 pasos: capa y tipo de geometría → dibujo → atributos.
 // Los campos salen del DescribeFeatureType de la capa; se guarda por WFS-T.
 export function PanelAgregar(props: Props) {
-  const { capas, capa, onCapa, tipo, onTipo, geometria, onDescartar, onGuardado } = props
+  const { capas, capa, onCapa, tipo, onTipo, geometria, onDescartar, onGuardado, valoresIniciales } = props
   const [esquema, setEsquema] = useState<EsquemaCapa | null>(null)
   const [errorEsquema, setErrorEsquema] = useState<string | null>(null)
   const [valores, setValores] = useState<Record<string, string>>({})
@@ -94,11 +96,12 @@ export function PanelAgregar(props: Props) {
     describirCapa(props.wfsUrl, capa, control.signal)
       .then((resultado) => {
         setEsquema(resultado)
-        setValores(Object.fromEntries(resultado.campos.filter((c) => c.tipo === "fecha").map((c) => [c.nombre, hoy()])))
+        const fechas = resultado.campos.filter((c) => c.tipo === "fecha").map((c) => [c.nombre, hoy()])
+        setValores({ ...Object.fromEntries(fechas), ...valoresIniciales })
       })
       .catch(() => !control.signal.aborted && setErrorEsquema("No se pudieron leer los campos de la capa."))
     return () => control.abort()
-  }, [capa, props.wfsUrl])
+  }, [capa, props.wfsUrl, valoresIniciales])
 
   if (capas.length === 0) {
     return (

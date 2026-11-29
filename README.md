@@ -35,6 +35,27 @@ Para seguir con Google y volver al visor: http://localhost:8000/accounts/google/
 
 El visor arma una transacción WFS-T y la envía a Django, que solo acepta inserciones en las capas de `GEOSERVER_CAPAS_EDITABLES` y la reenvía a GeoServer con sus credenciales (ADR-0016). El elemento se guarda en la tabla `elementos_relevados` de PostGIS.
 
+### Asistente del visor
+
+El botón **Asistente** de la barra del mapa abre un chat que usa estas herramientas:
+
+| Pedido de ejemplo | Herramienta |
+|---|---|
+| "Dejá solo la hidrografía" | `activar_capas` |
+| "Llevame a Sáenz Peña" | `ir_a_lugar` |
+| "¿Cuántos puentes tiene la obra de la RN 11?" | `analisis_rn11` |
+| "¿Qué puentes del Chaco son de concreto?" | `consultar_elementos` |
+| "¿Qué distancia hay entre Resistencia y Charata?" | `medir_distancia` |
+| "¿Qué escuelas hay a menos de 5 km de la RN 16?" | `elementos_a_distancia` |
+| "¿Cuál es el destacamento policial más cercano a Villa Ángela?" | `mas_cercano` |
+| "¿Qué cursos de agua cruzan la RN 11?" | `cruces_con_ruta` |
+| "¿Cuántos km tiene la RN 16 en el Chaco?" | `largo_en_chaco` |
+| "Cargá una obra en Fontana llamada Obrador" | `preparar_elemento` |
+
+Los análisis espaciales usan POSGAR 2007 faja 5 y quedan resaltados en el mapa (**Quitar resaltado** los borra). Las mediciones entre localidades son en línea recta y se borran desde **Medir distancia**. El asistente no guarda datos: deja el formulario de **Agregar elemento** completo y la persona aprieta **Guardar elemento**.
+
+Para habilitarlo, cargá `DEEPSEEK_API_KEY` en `.env` (se obtiene en [platform.deepseek.com](https://platform.deepseek.com)) y reiniciá la aplicación. Los mensajes y los datos consultados se envían a DeepSeek, que es un servicio pago (ADR-0018). Las herramientas están en `apps/asistente/herramientas/`.
+
 ### Capas IGN y bases de datos
 
 El servicio `db` guarda las cuentas y sesiones de Django en PostgreSQL. `postgis` (base `sig_ign`, puerto 5433) guarda las 47 capas del IGN y `elementos_relevados`. GeoServer accede a `postgis` por la red de Compose y publica las capas en el espacio `ign` (ADR-0015).
