@@ -74,16 +74,17 @@ export function TablaAtributos({ grupos, seleccion, onSeleccionar, onDetalle, on
         accessorFn: (fila) => fila.nombre,
         header: encabezado("Nombre"),
         cell: ({ row }) => (
-          <button
-            type="button"
-            className="cursor-pointer text-left font-medium text-primary underline-offset-4 hover:underline"
+          <Button
+            variant="link"
+            size="sm"
+            className="justify-start text-left whitespace-normal"
             onClick={(evento) => {
               evento.stopPropagation()
               onDetalle(row.original.id)
             }}
           >
             {row.original.nombre}
-          </button>
+          </Button>
         ),
       },
       ...columnas.map<ColumnDef<Fila>>((etiqueta) => ({

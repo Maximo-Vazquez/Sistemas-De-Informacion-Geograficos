@@ -35,26 +35,28 @@ export function FilaCapa({ capa, oculta, opacidad, wmsUrl, onVisible, onOpacidad
       )}
     >
       <div className="flex items-center gap-1 py-1 pr-1 pl-0.5">
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="icon-xs"
           ref={setActivatorNodeRef}
           {...attributes}
           {...listeners}
           aria-label={`Mover ${capa.titulo}`}
-          className="flex h-8 w-6 cursor-grab touch-none items-center justify-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:cursor-grabbing"
+          className="w-6 cursor-grab touch-none text-muted-foreground hover:bg-transparent hover:text-foreground active:scale-100 active:cursor-grabbing"
         >
           <GripVertical className="size-4" />
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
           aria-expanded={abierta}
           onClick={() => setAbierta(!abierta)}
-          className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded py-1 text-left text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="min-w-0 flex-1 justify-start gap-1.5 px-1 font-normal hover:bg-transparent aria-expanded:bg-transparent"
         >
           <ChevronRight className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform", abierta && "rotate-90")} />
           <span className={cn("truncate", oculta && "text-muted-foreground")}>{capa.titulo}</span>
           {capa.editable && <Badge variant="success">Editable</Badge>}
-        </button>
+        </Button>
         <Button variant="ghost" size="icon-xs" aria-label={oculta ? `Mostrar ${capa.titulo}` : `Ocultar ${capa.titulo}`} aria-pressed={!oculta} onClick={onVisible}>
           {oculta ? <EyeOff /> : <Eye />}
         </Button>

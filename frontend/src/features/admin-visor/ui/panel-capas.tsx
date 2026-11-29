@@ -78,6 +78,15 @@ export function PanelCapas({ estado, activas, catalogoAbierto, onCatalogo, wmsUr
     if (activas.activas.includes(nombre)) activas.quitar(nombre)
     else activas.agregar(nombre)
   }
+  // `agregar` ubica cada capa según su geometría, así que sumarlas de a una respeta el orden de dibujo.
+  const agregarVarias = (nombres: string[]) => {
+    setTemaActivo(null)
+    for (const nombre of nombres) activas.agregar(nombre)
+  }
+  const quitarVarias = (nombres: string[]) => {
+    setTemaActivo(null)
+    for (const nombre of nombres) activas.quitar(nombre)
+  }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -155,6 +164,8 @@ export function PanelCapas({ estado, activas, catalogoAbierto, onCatalogo, wmsUr
         capas={estado.capas}
         activas={activas.activas}
         onAlternar={alternar}
+        onAgregar={agregarVarias}
+        onQuitar={quitarVarias}
       />
     </div>
   )

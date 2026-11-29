@@ -17,13 +17,14 @@
 | **Proyecto** | Visor SIG Chaco |
 | **Lugar de realización** | Universidad Tecnológica Nacional – Facultad Regional Resistencia<br>French 414, Resistencia, Chaco, Argentina. |
 | **Nombre del documento** | Bitácora técnica – Visor SIG Chaco |
-| **Versión/Edición** | 0.15.0 |
+| **Versión/Edición** | 0.15.1 |
 | **Fecha de versión** | 29/11/2026 |
 
 ## Control de versiones
 
 | Versión | Fecha | Cambios |
 |---|---|---|
+| 0.15.1 | 29/11/2026 | Agregar o quitar todas las capas, o las de un grupo, desde el catálogo del visor; Botones del panel de capas y de la tabla de atributos con el componente de la librería |
 | 0.15.0 | 29/11/2026 | Alta de elementos en capas del IGN habilitadas por configuración, probada con localidades (ADR-0018); Formulario de alta sin atributos técnicos y con valores por capa; Solución para instalaciones que venían del almacén sig_ign2011 de GeoServer |
 | 0.14.0 | 19/11/2026 | Análisis de la RN 11 en PostGIS y QGIS con resultados validados (ADR-0017); Resultados en el panel y en el visor (tema Obra RN 11); Informe del punto b en PDF con figuras, tablas y referencias, y video explicativo |
 | 0.13.0 | 19/11/2026 | Unión en develop de las ramas del visor, la carga IGN y la simbología; Visor con catálogo de capas, orden arrastrable, globo, detalle y tabla de atributos; Carga de elementos por WFS-T a través de Django en elementos_relevados (ADR-0016); Carga única con cargar_capas_ign.py y simbología de las 47 capas (ADR-0015); Django se ejecuta con runserver; se retiran el Dockerfile y el contenedor web |
@@ -1246,6 +1247,32 @@ Levantar `develop` en una instalación que venía de la versión con `gisdb`, y 
 
 - Quien actualice desde la versión con `gisdb` tiene que borrar el almacén `sig_ign2011` de GeoServer antes de publicar; si no, el visor queda sin capas.
 - No se probó el alta en otras capas del IGN ni con líneas o polígonos sobre columnas multigeometría.
+
+## 6.21 29/11/2026 — Agregar varias capas desde el catálogo y botones de la librería
+
+*Asistencia técnica del proyecto*
+
+### Objetivo
+
+Agilizar la carga de capas en el visor y reemplazar los botones del visor escritos con HTML por el componente de la librería.
+
+### Trabajo realizado
+
+- El catálogo **Agregar capas** suma la opción "Agregar todas las capas" y, en cada grupo con más de una capa, "Agregar las N capas del grupo". Si esas capas ya están en el mapa, la opción pasa a quitarlas (`ui/catalogo-capas.tsx`).
+- Las capas agregadas en bloque usan la función `agregar` de `use-capas-activas.ts`, que ubica cada una según su geometría: puntos arriba, líneas en el medio y superficies abajo (`ui/panel-capas.tsx`).
+- La manija para arrastrar y el título que despliega la leyenda en cada fila de capa (`ui/fila-capa.tsx`) usan `Button`. También el nombre del elemento en la tabla de atributos (`ui/tabla-atributos.tsx`). El único botón HTML que queda en el visor es el `submit` oculto del formulario de alta, que permite enviarlo con Enter.
+- Pasaron el chequeo de tipos de TypeScript, `check:colores` y la compilación del frontend. Un integrante comprobó en el navegador el catálogo, el arrastre de capas, la leyenda y la tabla.
+
+### Problemas y soluciones
+
+- El visor de `develop` no tiene mapa de fondo: `mapa/use-mapa.ts` no agrega una capa base, y sin `provincias` el mapa queda gris. No hay una decisión registrada que lo retire. Se dejó para decidir con el equipo.
+
+### Pendientes
+
+- [PENDIENTE] Definir con el equipo el mapa de fondo (Argenmap claro y oscuro, y un selector de fondo).
+- Propuestas de diseño para charlar: indicador de carga de las capas WMS, aviso de escala para capas pesadas, ícono de geometría en cada capa, plegar todas las leyendas, "quitar todas" en el panel lateral, mini-mapa de ubicación y exportación del mapa.
+- Con todas las capas activas, cada movimiento del mapa pide 48 imágenes WMS. Conviene preferir los grupos.
+- No se ejecutaron las pruebas Playwright.
 
 # 7 Riesgos y pendientes
 
