@@ -35,6 +35,8 @@ Para seguir con Google y volver al visor: http://localhost:8000/accounts/google/
 
 El visor arma una transacción WFS-T y la envía a Django, que solo acepta inserciones en las capas de `GEOSERVER_CAPAS_EDITABLES` y la reenvía a GeoServer con sus credenciales (ADR-0016). El elemento se guarda en la tabla `elementos_relevados` de PostGIS.
 
+También se pueden agregar elementos a una capa del IGN sumándola en el `.env`, por ejemplo `GEOSERVER_CAPAS_EDITABLES=elementos_relevados,localidades`, y reiniciando Django (ADR-0018). El visor fija el tipo de geometría de la capa y muestra solo sus atributos útiles. Una carga completa con `cargar_capas_ign.py` recrea las tablas del IGN y borra lo agregado; `--solo-publicar` no lo toca.
+
 ### GeOS, el asistente del visor
 
 El botón con la mascota, en la esquina inferior derecha del mapa, abre el chat. El panel se acopla a la derecha (o abajo en pantallas angostas) sin tapar el mapa, se puede ampliar y se cierra con **Esc** (ADR-0020). Usa estas herramientas:

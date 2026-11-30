@@ -119,6 +119,17 @@ versiones:
       - Análisis de la RN 11 en PostGIS y QGIS con resultados validados (ADR-0017)
       - Resultados en el panel y en el visor (tema Obra RN 11)
       - Informe del punto b en PDF con figuras, tablas y referencias, y video explicativo
+  - version: 0.15.0
+    fecha: 2026-11-29
+    cambios:
+      - Alta de elementos en capas del IGN habilitadas por configuración, probada con localidades (ADR-0018)
+      - Formulario de alta sin atributos técnicos y con valores por capa
+      - Solución para instalaciones que venían del almacén sig_ign2011 de GeoServer
+  - version: 0.15.1
+    fecha: 2026-11-29
+    cambios:
+      - Agregar o quitar todas las capas, o las de un grupo, desde el catálogo del visor
+      - Botones del panel de capas y de la tabla de atributos con el componente de la librería
   - version: 0.16.0
     fecha: 2026-11-29
     cambios:
