@@ -4,6 +4,8 @@ import json
 import re
 from dataclasses import dataclass
 
+from django.conf import settings
+
 LARGO_MAXIMO_MENSAJE = 1000
 CAPAS_MAXIMAS = 120
 NOMBRE_DE_CAPA = re.compile(r"^[a-z0-9_]{1,63}$")
@@ -20,6 +22,11 @@ class Pedido:
     capas: dict[str, str]
     # Capas visibles en el mapa al momento de preguntar.
     activas: list[str]
+
+
+def capas_editables(pedido: Pedido) -> list[str]:
+    """Las capas publicadas donde se puede cargar, en el orden de GEOSERVER_CAPAS_EDITABLES."""
+    return [nombre for nombre in settings.GEOSERVER_CAPAS_EDITABLES if nombre in pedido.capas]
 
 
 def _capas(crudo) -> dict[str, str]:

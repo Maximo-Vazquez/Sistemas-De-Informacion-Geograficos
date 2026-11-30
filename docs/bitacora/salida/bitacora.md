@@ -17,13 +17,14 @@
 | **Proyecto** | Visor SIG Chaco |
 | **Lugar de realización** | Universidad Tecnológica Nacional – Facultad Regional Resistencia<br>French 414, Resistencia, Chaco, Argentina. |
 | **Nombre del documento** | Bitácora técnica – Visor SIG Chaco |
-| **Versión/Edición** | 0.17.0 |
+| **Versión/Edición** | 0.18.0 |
 | **Fecha de versión** | 30/11/2026 |
 
 ## Control de versiones
 
 | Versión | Fecha | Cambios |
 |---|---|---|
+| 0.18.0 | 30/11/2026 | Unión de GeOS con el alta en capas del IGN y las mejoras del catálogo del visor; GeOS prepara elementos en cualquier capa habilitada respetando su geometría |
 | 0.17.0 | 30/11/2026 | Chat del asistente acoplado al mapa, con botón en la esquina inferior derecha y mascota propia (ADR-0020); El asistente pasa a llamarse GeOS |
 | 0.16.0 | 29/11/2026 | Asistente conversacional del visor con DeepSeek y diez herramientas, con análisis espaciales y alta asistida (ADR-0019) |
 | 0.15.1 | 29/11/2026 | Agregar o quitar todas las capas, o las de un grupo, desde el catálogo del visor; Botones del panel de capas y de la tabla de atributos con el componente de la librería |
@@ -1420,6 +1421,36 @@ Abrir el asistente desde la esquina inferior derecha, ubicar el chat según paut
 ### Pendientes
 
 - [PENDIENTE] Revisar el diseño con el grupo.
+
+## 6.24 30/11/2026 — Unión de GeOS con las mejoras del visor
+
+*EmaZaracho · Decisiones: ADR-0018, ADR-0019*
+
+### Objetivo
+
+Unir `feature/visor-mejoras` (alta en capas del IGN y carga de varias capas desde el catálogo) con `zaracho-playground`.
+
+### Trabajo realizado
+
+- Unión con un commit de merge. El código se unió sin conflictos.
+- `preparar_elemento` permite elegir la capa entre las de `GEOSERVER_CAPAS_EDITABLES`, respeta la geometría única de las capas del IGN y avisa qué campos faltan completar.
+- Las instrucciones de GeOS listan las capas donde se puede cargar.
+
+### Problemas y soluciones
+
+- Las dos ramas usaban ADR-0018 y la versión 0.15.0: las decisiones de GeOS pasaron a ADR-0019 y ADR-0020, y sus versiones a 0.16.0 y 0.17.0.
+- Conflictos en `README.md`, `documento.yaml` y `bitacora.md`: se conservaron los dos lados y se regeneró la bitácora.
+
+### Verificación
+
+- `ruff check .`, 66 tests de Django, `makemigrations --check`, `typecheck` y `check:colores` en verde.
+- Playwright con `localidades` habilitada: las 19 pruebas del repositorio y una temporal de GeOS sobre esa capa, en verde. La cantidad de localidades y de elementos relevados quedó igual que antes.
+- No se hicieron preguntas a DeepSeek real después de la unión.
+
+### Pendientes
+
+- [PENDIENTE] Probar con DeepSeek real el alta desde GeOS en una capa del IGN.
+- Nota: los commits anteriores a la unión citan ADR-0018 para GeOS; corresponde al actual ADR-0019.
 
 # 7 Riesgos y pendientes
 

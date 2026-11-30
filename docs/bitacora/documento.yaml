@@ -30,7 +30,7 @@ encabezado:
   - Bitácora técnica
 
 # SemVer: major al cerrar una entrega, minor por contenido nuevo, patch por correcciones.
-version: 0.17.0
+version: 0.18.0
 versiones:
   - version: 0.1.0
     fecha: 2026-10-22
@@ -139,3 +139,8 @@ versiones:
     cambios:
       - Chat del asistente acoplado al mapa, con botón en la esquina inferior derecha y mascota propia (ADR-0020)
       - El asistente pasa a llamarse GeOS
+  - version: 0.18.0
+    fecha: 2026-11-30
+    cambios:
+      - Unión de GeOS con el alta en capas del IGN y las mejoras del catálogo del visor
+      - GeOS prepara elementos en cualquier capa habilitada respetando su geometría

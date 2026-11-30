@@ -1,6 +1,6 @@
 """Instrucciones del asistente del visor."""
 
-from .pedido import Pedido
+from .pedido import Pedido, capas_editables
 
 BASE = """Sos GeOS, el asistente del Visor SIG Chaco, una aplicación del Trabajo Práctico Integrador de \
 Sistemas de Información Geográfica (UTN FRRe). Ayudás a usar el mapa y a consultar los datos.
@@ -28,4 +28,8 @@ llamada en el texto.
 def instrucciones(pedido: Pedido) -> str:
     catalogo = "\n".join(f"- {nombre}: {titulo}" for nombre, titulo in pedido.capas.items())
     visibles = ", ".join(pedido.activas) or "ninguna"
-    return f"{BASE}\n\nCatálogo de capas (nombre técnico: título):\n{catalogo}\n\nCapas visibles ahora: {visibles}."
+    editables = ", ".join(capas_editables(pedido)) or "ninguna"
+    return (
+        f"{BASE}\n\nCatálogo de capas (nombre técnico: título):\n{catalogo}\n\nCapas visibles ahora: {visibles}."
+        f"\nCapas donde se puede cargar un elemento (la primera es la habitual): {editables}."
+    )

@@ -7,6 +7,7 @@ from django.test import SimpleTestCase, override_settings
 from . import herramientas
 from .herramientas.espacial import etiquetas, leer_ruta
 from .pedido import Pedido
+from .prompts import instrucciones
 from .selectors_espaciales import Filtro
 
 CAPAS = ["localidades", "edif_educacion", "curso_de_agua_hid", "red_vial", "elementos_relevados"]
@@ -131,11 +132,35 @@ class CrucesYLargoTests(SimpleTestCase):
         self.assertIn("no figura", ejecutar("largo_en_chaco", ruta="RN 40").datos["error"])
 
 
+@override_settings(GEOSERVER_CAPAS_EDITABLES=["elementos_relevados", "localidades"])
+class AltaEnCapasDelIgnTests(SimpleTestCase):
+    @patch(SELECTORES + "tipo_de_capa", return_value="POINT")
+    def test_una_capa_del_ign_fija_su_geometria_y_avisa_lo_que_falta(self, _tipo):
+        resultado = ejecutar("preparar_elemento", nombre="Paraje Nuevo", capa="localidades")
+        accion = resultado.acciones[0]
+        self.assertEqual((accion["capa"], accion["geometria"]), ("localidades", "Point"))
+        self.assertIn("campos obligatorios", resultado.datos["falta"])
+
+    @patch(SELECTORES + "tipo_de_capa", return_value="POINT")
+    def test_rechaza_una_geometria_que_la_capa_no_admite(self, _tipo):
+        resultado = ejecutar("preparar_elemento", nombre="x", capa="localidades", geometria="Polygon")
+        self.assertIn("solo admite", resultado.datos["error"])
+        self.assertEqual(resultado.acciones, [])
+
+    def test_rechaza_capas_no_habilitadas(self):
+        resultado = ejecutar("preparar_elemento", nombre="x", capa="red_vial")
+        self.assertIn("elementos_relevados, localidades", resultado.datos["error"])
+
+    def test_las_instrucciones_listan_las_capas_editables(self):
+        self.assertIn("(la primera es la habitual): elementos_relevados, localidades.", instrucciones(PEDIDO))
+
+
 @override_settings(GEOSERVER_CAPAS_EDITABLES=["elementos_relevados"])
+@patch(SELECTORES + "tipo_de_capa", return_value="OTRO")
 class PrepararElementoTests(SimpleTestCase):
     @patch("apps.administracion.services.urllib.request.urlopen")
     @patch("apps.asistente.selectors.buscar_localidades", return_value=[RESISTENCIA])
-    def test_prepara_sin_guardar_nada(self, _buscar, geoserver):
+    def test_prepara_sin_guardar_nada(self, _buscar, geoserver, _tipo):
         resultado = ejecutar("preparar_elemento", nombre=" Obra ", ubicaciones=[{"lugar": "Resistencia"}])
         accion = resultado.acciones[0]
         self.assertEqual(accion["puntos"], [[-58.99, -27.45]])
@@ -143,12 +168,12 @@ class PrepararElementoTests(SimpleTestCase):
         self.assertFalse(resultado.datos["guardado"])
         geoserver.assert_not_called()
 
-    def test_sin_ubicacion_la_dibuja_la_persona(self):
+    def test_sin_ubicacion_la_dibuja_la_persona(self, _tipo):
         resultado = ejecutar("preparar_elemento", nombre="Obra", geometria="Polygon")
         self.assertEqual(resultado.acciones[0]["puntos"], [])
         self.assertIn("dibuje", resultado.datos["falta"])
 
-    def test_valida_nombre_coordenadas_y_vertices(self):
+    def test_valida_nombre_coordenadas_y_vertices(self, _tipo):
         casos = [
             {"nombre": ""},
             {"nombre": "x", "ubicaciones": [{"lat": 200, "lon": 0}]},

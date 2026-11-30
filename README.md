@@ -52,7 +52,7 @@ El botón con la mascota, en la esquina inferior derecha del mapa, abre el chat.
 | "¿Cuál es el destacamento policial más cercano a Villa Ángela?" | `mas_cercano` |
 | "¿Qué cursos de agua cruzan la RN 11?" | `cruces_con_ruta` |
 | "¿Cuántos km tiene la RN 16 en el Chaco?" | `largo_en_chaco` |
-| "Cargá una obra en Fontana llamada Obrador" | `preparar_elemento` |
+| "Cargá una obra en Fontana llamada Obrador" | `preparar_elemento` (en cualquier capa habilitada) |
 
 Los análisis espaciales usan POSGAR 2007 faja 5 y quedan resaltados en el mapa (**Quitar resaltado** los borra). Las mediciones entre localidades son en línea recta y se borran desde **Medir distancia**. GeOS no guarda datos: deja el formulario de **Agregar elemento** completo y la persona aprieta **Guardar elemento**.
 
