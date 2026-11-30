@@ -1,6 +1,6 @@
 """Conexión con DeepSeek (API compatible con OpenAI): pide un turno y lo entrega en streaming.
 
-Adaptado del chat del proyecto chatbotOperativa del equipo (ADR-0018).
+Adaptado del chat del proyecto chatbotOperativa del equipo (ADR-0019).
 """
 
 from collections.abc import Iterator

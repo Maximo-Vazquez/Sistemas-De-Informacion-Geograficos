@@ -1,5 +1,5 @@
 ---
-id: ADR-0018
+id: ADR-0019
 titulo: Asistente conversacional del visor con DeepSeek
 estado: aceptada
 fecha: 2026-11-29

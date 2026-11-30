@@ -2,7 +2,7 @@
 fecha: 2026-11-29
 titulo: Asistente conversacional del visor
 autor: EmaZaracho
-decisiones: [ADR-0018]
+decisiones: [ADR-0019]
 ---
 
 ## Objetivo

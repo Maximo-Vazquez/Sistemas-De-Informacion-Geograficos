@@ -37,7 +37,7 @@ El visor arma una transacción WFS-T y la envía a Django, que solo acepta inser
 
 ### GeOS, el asistente del visor
 
-El botón con la mascota, en la esquina inferior derecha del mapa, abre el chat. El panel se acopla a la derecha (o abajo en pantallas angostas) sin tapar el mapa, se puede ampliar y se cierra con **Esc** (ADR-0019). Usa estas herramientas:
+El botón con la mascota, en la esquina inferior derecha del mapa, abre el chat. El panel se acopla a la derecha (o abajo en pantallas angostas) sin tapar el mapa, se puede ampliar y se cierra con **Esc** (ADR-0020). Usa estas herramientas:
 
 | Pedido de ejemplo | Herramienta |
 |---|---|
@@ -54,7 +54,7 @@ El botón con la mascota, en la esquina inferior derecha del mapa, abre el chat.
 
 Los análisis espaciales usan POSGAR 2007 faja 5 y quedan resaltados en el mapa (**Quitar resaltado** los borra). Las mediciones entre localidades son en línea recta y se borran desde **Medir distancia**. GeOS no guarda datos: deja el formulario de **Agregar elemento** completo y la persona aprieta **Guardar elemento**.
 
-Para habilitarlo, cargá `DEEPSEEK_API_KEY` en `.env` (se obtiene en [platform.deepseek.com](https://platform.deepseek.com)) y reiniciá la aplicación. Los mensajes y los datos consultados se envían a DeepSeek, que es un servicio pago (ADR-0018). Las herramientas están en `apps/asistente/herramientas/`.
+Para habilitarlo, cargá `DEEPSEEK_API_KEY` en `.env` (se obtiene en [platform.deepseek.com](https://platform.deepseek.com)) y reiniciá la aplicación. Los mensajes y los datos consultados se envían a DeepSeek, que es un servicio pago (ADR-0019). Las herramientas están en `apps/asistente/herramientas/`.
 
 ### Capas IGN y bases de datos
 

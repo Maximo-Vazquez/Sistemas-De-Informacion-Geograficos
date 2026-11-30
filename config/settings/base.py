@@ -38,7 +38,7 @@ POSTGIS = {
     "password": env_str("POSTGIS_PASSWORD", "sig_ign"),
 }
 
-# Asistente del visor (ADR-0018): DeepSeek con llamadas a herramientas. Sin clave, el chat avisa.
+# Asistente del visor (ADR-0019): DeepSeek con llamadas a herramientas. Sin clave, el chat avisa.
 DEEPSEEK_API_KEY = env_str("DEEPSEEK_API_KEY", "")
 DEEPSEEK_MODEL = env_str("DEEPSEEK_MODEL", "deepseek-flash")
 DEEPSEEK_BASE_URL = env_str("DEEPSEEK_BASE_URL", "https://api.deepseek.com/v1")

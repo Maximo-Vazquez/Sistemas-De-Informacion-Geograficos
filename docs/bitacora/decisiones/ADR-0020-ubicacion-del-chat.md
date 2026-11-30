@@ -1,5 +1,5 @@
 ---
-id: ADR-0019
+id: ADR-0020
 titulo: Ubicación del chat del asistente en el visor
 estado: aceptada
 fecha: 2026-11-30

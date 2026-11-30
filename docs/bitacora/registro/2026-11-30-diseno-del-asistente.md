@@ -2,7 +2,7 @@
 fecha: 2026-11-30
 titulo: Ubicación del chat y mascota del asistente
 autor: EmaZaracho
-decisiones: [ADR-0019]
+decisiones: [ADR-0020]
 ---
 
 ## Objetivo

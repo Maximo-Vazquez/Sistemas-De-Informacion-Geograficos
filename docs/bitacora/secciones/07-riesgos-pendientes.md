@@ -10,7 +10,7 @@ Tabla: Riesgos identificados
 | Cálculo de distancias y áreas en coordenadas geográficas | Alto | Reproyectar a un CRS métrico (POSGAR 2007, faja correspondiente) antes de medir y de generar buffers |
 | Categorías de población excluyentes (0–10 km y 10–20 km) mal calculadas | Medio | Usar anillos (buffer 20 km menos buffer 10 km) y documentar el criterio de asignación de localidades |
 | Credenciales de Google y de GeoServer | Medio | Guardarlas en el `.env` local; nunca en el repositorio |
-| GeOS envía mensajes y datos consultados a DeepSeek y consume saldo | Medio | Usarlo solo en local; restringir las cuentas antes de publicar la aplicación (ADR-0018) |
+| GeOS envía mensajes y datos consultados a DeepSeek y consume saldo | Medio | Usarlo solo en local; restringir las cuentas antes de publicar la aplicación (ADR-0019) |
 | Administración abierta a cualquier cuenta de Google | Bajo | Aceptado para el TPI; agregar un permiso propio si se cargan datos sensibles |
 
 ## Pendientes
