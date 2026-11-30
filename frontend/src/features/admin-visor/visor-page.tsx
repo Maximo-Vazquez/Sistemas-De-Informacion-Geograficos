@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { useDjangoMessages } from "@/lib/use-django-messages"
 import { cn } from "@/lib/utils"
-import { AsistenteVisor, BotonAsistente } from "./asistente/asistente-visor"
+import { MarcoAsistente } from "./asistente/asistente-visor"
 import { useMapaAsistente } from "./asistente/use-mapa-asistente"
 import { CAPAS_INICIALES } from "./catalogo"
 import { useConsulta } from "./herramientas/use-consulta"
@@ -187,15 +187,23 @@ export function VisorPage({ data }: { data: VisorData }) {
         <aside aria-label="Capas" className="hidden w-80 shrink-0 flex-col border-r bg-background md:flex">
           {panelCapas}
         </aside>
-        <div className="flex min-h-[60dvh] min-w-0 flex-1 flex-col md:min-h-0">
-          <div className="relative min-h-0 flex-1 overflow-hidden">
+        <div className="@container flex min-h-[60dvh] min-w-0 flex-1 flex-col md:min-h-0">
+          <MarcoAsistente
+            abierto={asistenteAbierto}
+            onCambiar={setAsistenteAbierto}
+            config={data.asistente}
+            csrf={data.csrf}
+            contexto={asistente.contexto}
+            hayDibujos={asistente.hayDibujos}
+          >
             <div
               ref={contenedor}
               role="region"
               aria-label="Mapa"
               className={cn("absolute inset-0 bg-muted/40", herramienta !== "navegar" && "cursor-crosshair")}
             />
-            <div className="absolute top-3 left-3 flex flex-col gap-2">
+            {/* Si el mapa es bajo, los grupos de botones pasan a otra columna en vez de cortarse. */}
+            <div className="pointer-events-none absolute top-3 bottom-22 left-3 flex flex-col flex-wrap content-start items-start gap-2 *:pointer-events-auto">
               <Sheet>
                 <SheetTrigger render={<Button variant="outline" size="icon" className="shadow-lg md:hidden" aria-label="Capas" />}>
                   <Layers />
@@ -209,25 +217,17 @@ export function VisorPage({ data }: { data: VisorData }) {
               </Sheet>
               <BarraHerramientas herramienta={herramienta} onCambiar={cambiarHerramienta} />
               <ControlesZoom mapa={mapa} onInicio={verExtensionInicial} />
-              <BotonAsistente abierto={asistenteAbierto} onAlternar={() => setAsistenteAbierto(!asistenteAbierto)} />
             </div>
             {panelHerramienta && (
-              <div className="pointer-events-none absolute inset-x-3 bottom-14 flex max-h-[45%] flex-col justify-end md:top-3 md:right-3 md:bottom-16 md:left-auto md:max-h-none md:justify-start">
+              <div className="pointer-events-none absolute inset-x-3 bottom-24 flex max-h-[45%] flex-col justify-end md:top-3 md:right-3 md:left-auto md:max-h-none md:justify-start">
                 {panelHerramienta}
               </div>
             )}
-            <div className="absolute bottom-3 left-3 max-w-[calc(100%-1.5rem)]">
+            {/* Deja libre la esquina inferior derecha para el botón del asistente. */}
+            <div className="absolute bottom-3 left-3 max-w-[calc(100%-6.25rem)]">
               <BarraEstado estado={estadoMapa} />
             </div>
-            <AsistenteVisor
-              abierto={asistenteAbierto}
-              onCerrar={() => setAsistenteAbierto(false)}
-              config={data.asistente}
-              csrf={data.csrf}
-              contexto={asistente.contexto}
-              hayDibujos={asistente.hayDibujos}
-            />
-          </div>
+          </MarcoAsistente>
           {conTabla && (
             <TablaAtributos
               key={resultado.grupos.map((grupo) => grupo.capa.nombre).join()}

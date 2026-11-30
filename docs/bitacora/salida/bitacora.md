@@ -17,13 +17,14 @@
 | **Proyecto** | Visor SIG Chaco |
 | **Lugar de realización** | Universidad Tecnológica Nacional – Facultad Regional Resistencia<br>French 414, Resistencia, Chaco, Argentina. |
 | **Nombre del documento** | Bitácora técnica – Visor SIG Chaco |
-| **Versión/Edición** | 0.15.0 |
-| **Fecha de versión** | 29/11/2026 |
+| **Versión/Edición** | 0.16.0 |
+| **Fecha de versión** | 30/11/2026 |
 
 ## Control de versiones
 
 | Versión | Fecha | Cambios |
 |---|---|---|
+| 0.16.0 | 30/11/2026 | Chat del asistente acoplado al mapa, con botón en la esquina inferior derecha y mascota propia (ADR-0019); El asistente pasa a llamarse GeOS |
 | 0.15.0 | 29/11/2026 | Asistente conversacional del visor con DeepSeek y diez herramientas, con análisis espaciales y alta asistida (ADR-0018) |
 | 0.14.0 | 19/11/2026 | Análisis de la RN 11 en PostGIS y QGIS con resultados validados (ADR-0017); Resultados en el panel y en el visor (tema Obra RN 11); Informe del punto b en PDF con figuras, tablas y referencias, y video explicativo |
 | 0.13.0 | 19/11/2026 | Unión en develop de las ramas del visor, la carga IGN y la simbología; Visor con catálogo de capas, orden arrastrable, globo, detalle y tabla de atributos; Carga de elementos por WFS-T a través de Django en elementos_relevados (ADR-0016); Carga única con cargar_capas_ign.py y simbología de las 47 capas (ADR-0015); Django se ejecuta con runserver; se retiran el Dockerfile y el contenedor web |
@@ -121,7 +122,7 @@ Tabla: Tecnologías en uso
 | Carga de capas | GDAL ogr2ogr (Docker) | 3.11.3 | Shapefiles a PostGIS (`scripts/cargar_capas_ign.py`) |
 | Servidor de mapas | GeoServer (Docker) | 2.27.2 | Servicios WMS y WFS de las capas (ADR-0008) |
 | Biblioteca de mapas | OpenLayers | 10.6.1 | Visor web de Administración (ADR-0009) |
-| Asistente del visor | DeepSeek con el SDK `openai` | deepseek-flash / 3.60.0 | Chat con llamadas a herramientas del mapa y consultas (ADR-0018) |
+| GeOS (asistente del visor) | DeepSeek con el SDK `openai` | deepseek-flash / 3.60.0 | Chat con llamadas a herramientas del mapa y consultas (ADR-0018) |
 | Listas ordenables | dnd-kit | 6.3.1 | Orden de las capas en el visor |
 | Análisis espacial | SQL de PostGIS + Procesamiento de QGIS (PyQGIS) | 3.5 / 4.2.2 | Punto b: traza, áreas, población y puentes (ADR-0017) |
 | Estilos de capas | SLD 1.0 (`scripts/simbologia_ign.py`) | — | Simbología y leyenda por clases de las 47 capas (ADR-0014) |
@@ -170,6 +171,7 @@ Tabla: Resumen de decisiones
 | ADR-0016 | Carga de elementos por WFS-T a través de Django en una capa de PostGIS | aceptada | 19/11/2026 |
 | ADR-0017 | Método del análisis de la RN 11 (punto b) | aceptada | 19/11/2026 |
 | ADR-0018 | Asistente conversacional del visor con DeepSeek | aceptada | 29/11/2026 |
+| ADR-0019 | Ubicación del chat del asistente en el visor | aceptada | 30/11/2026 |
 
 ## 5.1 ADR-0001 — Django con allauth y login de Google estándar
 
@@ -635,6 +637,43 @@ El grupo quiere sumar un chat que use las herramientas del visor: mostrar capas,
 - Cualquier cuenta de Google que entre a Administración puede usar el chat y consumir saldo. Si se publica la aplicación, hay que restringirlo.
 - Las respuestas pueden tener errores: el panel lo avisa y los datos se contrastan con el panel y el visor.
 - Para sumar una herramienta se crea su módulo en `apps/asistente/herramientas/` y se agrega al registro.
+
+## 5.19 ADR-0019 — Ubicación del chat del asistente en el visor
+
+*Estado: aceptada · Fecha: 30/11/2026*
+
+### Contexto
+
+El chat flotante tapaba parte del mapa, donde el asistente dibuja sus resultados, y su botón estaba mezclado con las herramientas. El grupo pidió abrirlo desde la esquina inferior derecha y ubicar el chat según pautas de experiencia de usuario.
+
+Pautas consultadas:
+
+- La esquina inferior derecha es la convención para abrir un chat (guías de proveedores, no son estudios): <https://www.zoho.com/academy/e-commerce/ecommerce-ux/best-practices-live-chat.html>
+- Nielsen Norman Group: una sola entrada al chat, conservar la conversación, preguntas sugeridas, permitir agrandar la ventana y no desplazar la vista hasta el final de una respuesta que llega: <https://www.nngroup.com/articles/ai-chatbots-design-guidelines/>
+- WCAG 2.2, 2.4.11: un panel no modal no debe ocultar lo que tiene el foco; puede desplazar el contenido o cerrarse con Esc: <https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html>
+- WCAG 2.2, 2.5.8: objetivos táctiles de 24 × 24 px como mínimo: <https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html>
+- Las hojas laterales suelen pasar a hojas inferiores en celulares: <https://material.io/components/sheets-side>
+
+### Opciones consideradas
+
+- Ventana flotante sobre el mapa, anclada a la esquina.
+- Panel acoplado que achica el mapa.
+- Pantalla completa.
+
+### Decisión
+
+- Botón flotante con la mascota en la esquina inferior derecha del mapa, como única entrada.
+- Panel acoplado y no modal: columna derecha si el área del visor mide 42 rem o más; mitad inferior si es más angosta. El mapa se achica, no queda tapado.
+- Botón para ampliar el panel, cierre con **Esc** y devolución del foco al botón.
+- Cada pregunta queda arriba de la lista y la respuesta se lee desde su comienzo.
+- La barra de estado y los paneles de las herramientas dejan libre la esquina.
+
+### Consecuencias
+
+- Los resultados del asistente se ven mientras se conversa.
+- Con el panel abierto el mapa es más chico; en pantallas bajas los controles pasan a dos columnas.
+- En celulares el mapa queda en la mitad superior.
+- No se hicieron pruebas con usuarios.
 
 # 6 Bitácora de trabajo
 
@@ -1262,6 +1301,35 @@ Agregar al visor un chat que use sus herramientas, a partir del chat del proyect
 - [PENDIENTE] Decidir con el grupo si el asistente se incluye en la entrega.
 - Los polígonos de departamentos no están en las capas: no se puede contar por departamento.
 
+## 6.21 30/11/2026 — Ubicación del chat y mascota del asistente
+
+*EmaZaracho · Decisiones: ADR-0019*
+
+### Objetivo
+
+Abrir el asistente desde la esquina inferior derecha, ubicar el chat según pautas de experiencia de usuario y usar la mascota del grupo como su logo.
+
+### Trabajo realizado
+
+- Mascota recortada con fondo transparente en `frontend/src/assets/asistente-mascota.png`; se usa en el botón, el encabezado y el saludo.
+- Botón flotante, panel acoplado (`panel-asistente.tsx`) y reparto del espacio con el mapa (`asistente-visor.tsx`).
+- Márgenes del encuadre proporcionales al mapa.
+- El asistente pasa a llamarse **GeOS** en el visor, en sus instrucciones y en la documentación; los nombres del código (`apps/asistente`) no cambian.
+- Prueba de navegador de la ubicación en 1440, 900 y 390 px.
+
+### Problemas y soluciones
+
+- Con el panel abajo, las herramientas se cortaban: pasan a otra columna cuando no entran.
+
+### Verificación
+
+- `typecheck`, `check:colores` y Playwright en verde: las 18 pruebas del repositorio, incluida la de ubicación, y una temporal de capturas.
+- Capturas revisadas en escritorio, portátil, pantalla angosta y celular en modo oscuro, con DeepSeek simulado.
+
+### Pendientes
+
+- [PENDIENTE] Revisar el diseño con el grupo.
+
 # 7 Riesgos y pendientes
 
 ## 7.1 Riesgos
@@ -1274,7 +1342,7 @@ Tabla: Riesgos identificados
 | Cálculo de distancias y áreas en coordenadas geográficas | Alto | Reproyectar a un CRS métrico (POSGAR 2007, faja correspondiente) antes de medir y de generar buffers |
 | Categorías de población excluyentes (0–10 km y 10–20 km) mal calculadas | Medio | Usar anillos (buffer 20 km menos buffer 10 km) y documentar el criterio de asignación de localidades |
 | Credenciales de Google y de GeoServer | Medio | Guardarlas en el `.env` local; nunca en el repositorio |
-| El asistente envía mensajes y datos consultados a DeepSeek y consume saldo | Medio | Usarlo solo en local; restringir las cuentas antes de publicar la aplicación (ADR-0018) |
+| GeOS envía mensajes y datos consultados a DeepSeek y consume saldo | Medio | Usarlo solo en local; restringir las cuentas antes de publicar la aplicación (ADR-0018) |
 | Administración abierta a cualquier cuenta de Google | Bajo | Aceptado para el TPI; agregar un permiso propio si se cargan datos sensibles |
 
 ## 7.2 Pendientes

@@ -30,7 +30,7 @@ encabezado:
   - Bitácora técnica
 
 # SemVer: major al cerrar una entrega, minor por contenido nuevo, patch por correcciones.
-version: 0.15.0
+version: 0.16.0
 versiones:
   - version: 0.1.0
     fecha: 2026-10-22
@@ -123,3 +123,8 @@ versiones:
     fecha: 2026-11-29
     cambios:
       - Asistente conversacional del visor con DeepSeek y diez herramientas, con análisis espaciales y alta asistida (ADR-0018)
+  - version: 0.16.0
+    fecha: 2026-11-30
+    cambios:
+      - Chat del asistente acoplado al mapa, con botón en la esquina inferior derecha y mascota propia (ADR-0019)
+      - El asistente pasa a llamarse GeOS

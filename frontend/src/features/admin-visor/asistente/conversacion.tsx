@@ -11,6 +11,7 @@ import {
   MessageScrollerViewport,
 } from "@/components/ui/message-scroller"
 import { Spinner } from "@/components/ui/spinner"
+import { Mascota } from "./mascota"
 import type { MensajeChat } from "./types"
 
 const SUGERENCIAS = [
@@ -45,7 +46,8 @@ function Burbuja({ mensaje }: { mensaje: MensajeChat }) {
   )
 }
 
-// Lista de mensajes que sigue la respuesta mientras llega; vacía, ofrece preguntas de ejemplo.
+// Lista de mensajes: cada pregunta se ubica arriba y su respuesta se lee desde el comienzo.
+// Vacía, saluda y ofrece preguntas de ejemplo.
 export function Conversacion({
   mensajes,
   estado,
@@ -57,7 +59,11 @@ export function Conversacion({
 }) {
   if (mensajes.length === 0) {
     return (
-      <div className="flex h-full flex-col justify-end gap-2 p-3">
+      <div className="flex h-full flex-col gap-2 overflow-y-auto p-3">
+        <div className="my-auto flex flex-col items-center gap-2 py-2 text-center">
+          <Mascota className="size-20" />
+          <p className="text-sm font-medium">¡Hola! Soy GeOS. ¿Qué querés ver en el mapa?</p>
+        </div>
         {SUGERENCIAS.map((sugerencia) => (
           <Button
             key={sugerencia}
@@ -73,12 +79,12 @@ export function Conversacion({
     )
   }
   return (
-    <MessageScrollerProvider autoScroll defaultScrollPosition="end">
+    <MessageScrollerProvider defaultScrollPosition="last-anchor">
       <MessageScroller>
         <MessageScrollerViewport>
           <MessageScrollerContent aria-live="polite" className="gap-3 p-3">
             {mensajes.map((mensaje) => (
-              <MessageScrollerItem key={mensaje.id}>
+              <MessageScrollerItem key={mensaje.id} scrollAnchor={mensaje.autor === "usuario"}>
                 <Burbuja mensaje={mensaje} />
               </MessageScrollerItem>
             ))}

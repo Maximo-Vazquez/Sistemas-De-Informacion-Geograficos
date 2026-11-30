@@ -51,12 +51,12 @@ async function simularAsistente(page: Page, eventos: [string, object][]) {
   })
   await page.goto("/administracion/visor/")
   await expect(page.getByRole("button", { name: "Ocultar Red vial" })).toBeVisible()
-  await page.getByRole("button", { name: "Asistente" }).click()
-  const panel = page.getByRole("region", { name: "Asistente" })
+  await page.getByRole("button", { name: "GeOS", exact: true }).click()
+  const panel = page.getByRole("region", { name: "GeOS", exact: true })
   return { panel, enviados }
 }
 
-test.describe("Asistente del visor", () => {
+test.describe("GeOS, el asistente del visor", () => {
   test.use(conSesion)
 
   test.beforeAll(async ({ request }) => {
@@ -66,7 +66,7 @@ test.describe("Asistente del visor", () => {
 
   test("responde en el chat y aplica las acciones sobre el mapa", async ({ page }) => {
     const { panel, enviados } = await simularAsistente(page, EVENTOS)
-    await panel.getByRole("textbox", { name: "Mensaje para el asistente" }).fill("Mostrame los ríos")
+    await panel.getByRole("textbox", { name: "Mensaje para GeOS" }).fill("Mostrame los ríos")
     await page.keyboard.press("Enter")
 
     await expect(panel.getByText("Ahí están los cursos de agua.")).toBeVisible()
@@ -94,11 +94,46 @@ test.describe("Asistente del visor", () => {
     await expect(medicion.getByText("162 km").first()).toBeVisible()
   })
 
+  test("el chat se abre desde la esquina inferior derecha sin tapar el mapa", async ({ page }) => {
+    const mapa = page.getByRole("region", { name: "Mapa" })
+    const lanzador = page.getByRole("button", { name: "GeOS", exact: true })
+    for (const [ancho, alto, acople] of [[1440, 800, "derecha"], [900, 700, "abajo"], [390, 780, "abajo"]] as const) {
+      await page.setViewportSize({ width: ancho, height: alto })
+      await page.goto("/administracion/visor/")
+      await expect(lanzador).toBeVisible()
+      const antes = (await mapa.boundingBox())!
+      const boton = (await lanzador.boundingBox())!
+      expect(antes.x + antes.width - (boton.x + boton.width)).toBeLessThanOrEqual(16)
+      expect(antes.y + antes.height - (boton.y + boton.height)).toBeLessThanOrEqual(16)
+
+      await lanzador.click()
+      const panel = page.getByRole("region", { name: "GeOS", exact: true })
+      await expect(panel).toBeVisible()
+      await expect(lanzador).toHaveCount(0)
+      const chat = (await panel.boundingBox())!
+      const despues = (await mapa.boundingBox())!
+      if (acople === "derecha") expect(despues.x + despues.width).toBeLessThanOrEqual(chat.x + 1)
+      else expect(despues.y + despues.height).toBeLessThanOrEqual(chat.y + 1)
+
+      // Con el mapa achicado, las herramientas siguen enteras dentro de él.
+      for (const nombre of ["Navegar", "Agregar elemento", "Ver todo el Chaco"]) {
+        const control = (await page.getByRole("button", { name: nombre }).boundingBox())!
+        expect(control.y + control.height).toBeLessThanOrEqual(despues.y + despues.height)
+      }
+
+      // Esc cierra el chat y devuelve el foco al botón que lo abre.
+      await panel.getByRole("button", { name: "Ampliar chat" }).click()
+      await page.keyboard.press("Escape")
+      await expect(panel).toHaveCount(0)
+      await expect(lanzador).toBeFocused()
+    }
+  })
+
   test("deja un elemento cargado en el formulario sin guardarlo", async ({ page }) => {
     const transacciones: string[] = []
     page.on("request", (pedido) => pedido.url().includes("/visor/transaccion/") && transacciones.push(pedido.url()))
     const { panel } = await simularAsistente(page, PROPUESTA)
-    await panel.getByRole("textbox", { name: "Mensaje para el asistente" }).fill("Cargá una obra en Resistencia")
+    await panel.getByRole("textbox", { name: "Mensaje para GeOS" }).fill("Cargá una obra en Resistencia")
     await page.keyboard.press("Enter")
 
     const formulario = page.getByRole("region", { name: "Agregar elemento" })

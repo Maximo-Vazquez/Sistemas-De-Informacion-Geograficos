@@ -30,9 +30,11 @@ function cambiarCapas({ mostrar, ocultar, soloEstas }: AccionCapas, { activas }:
 }
 
 export function encuadrar(mapa: OlMap | null, extension: Extent) {
-  // El chat tapa la derecha del mapa: si hay ancho suficiente, se le deja ese lugar libre.
-  const derecha = (mapa?.getSize()?.[0] ?? 0) >= 640 ? 400 : 60
-  mapa?.getView().fit(extension, { padding: [80, derecha, 80, 100], maxZoom: 13, duration: 600 })
+  const [ancho, alto] = mapa?.getSize() ?? [0, 0]
+  // Márgenes proporcionales al mapa, que se achica con el chat abierto; a la izquierda van las herramientas.
+  const lateral = Math.min(60, ancho * 0.1)
+  const vertical = Math.min(60, alto * 0.1)
+  mapa?.getView().fit(extension, { padding: [vertical, lateral, vertical, Math.max(lateral, 64)], maxZoom: 13, duration: 600 })
 }
 
 // Aplica sobre el mapa lo que pidió el asistente y devuelve la frase que lo describe en el chat.

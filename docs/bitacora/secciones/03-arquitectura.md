@@ -31,7 +31,7 @@ Tabla: Tecnologías en uso
 | Carga de capas | GDAL ogr2ogr (Docker) | 3.11.3 | Shapefiles a PostGIS (`scripts/cargar_capas_ign.py`) |
 | Servidor de mapas | GeoServer (Docker) | 2.27.2 | Servicios WMS y WFS de las capas (ADR-0008) |
 | Biblioteca de mapas | OpenLayers | 10.6.1 | Visor web de Administración (ADR-0009) |
-| Asistente del visor | DeepSeek con el SDK `openai` | deepseek-flash / 3.60.0 | Chat con llamadas a herramientas del mapa y consultas (ADR-0018) |
+| GeOS (asistente del visor) | DeepSeek con el SDK `openai` | deepseek-flash / 3.60.0 | Chat con llamadas a herramientas del mapa y consultas (ADR-0018) |
 | Listas ordenables | dnd-kit | 6.3.1 | Orden de las capas en el visor |
 | Análisis espacial | SQL de PostGIS + Procesamiento de QGIS (PyQGIS) | 3.5 / 4.2.2 | Punto b: traza, áreas, población y puentes (ADR-0017) |
 | Estilos de capas | SLD 1.0 (`scripts/simbologia_ign.py`) | — | Simbología y leyenda por clases de las 47 capas (ADR-0014) |

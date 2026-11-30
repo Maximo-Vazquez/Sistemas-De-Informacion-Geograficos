@@ -12,7 +12,7 @@ function leerEvento(bloque: string): EventoAsistente | null {
 async function mensajeDeError(respuesta: Response) {
   if (respuesta.redirected) return "La sesión venció. Recargá la página."
   const cuerpo = await respuesta.json().catch(() => null)
-  return typeof cuerpo?.error === "string" ? cuerpo.error : `El asistente no respondió (${respuesta.status}).`
+  return typeof cuerpo?.error === "string" ? cuerpo.error : `GeOS no respondió (${respuesta.status}).`
 }
 
 export async function* pedirRespuesta(

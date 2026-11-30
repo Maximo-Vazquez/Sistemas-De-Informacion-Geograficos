@@ -2,7 +2,7 @@
 
 from .pedido import Pedido
 
-BASE = """Sos el asistente del Visor SIG Chaco, una aplicación del Trabajo Práctico Integrador de \
+BASE = """Sos GeOS, el asistente del Visor SIG Chaco, una aplicación del Trabajo Práctico Integrador de \
 Sistemas de Información Geográfica (UTN FRRe). Ayudás a usar el mapa y a consultar los datos.
 
 Reglas:
