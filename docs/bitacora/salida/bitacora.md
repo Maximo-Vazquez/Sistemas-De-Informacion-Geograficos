@@ -17,13 +17,14 @@
 | **Proyecto** | Visor SIG Chaco |
 | **Lugar de realización** | Universidad Tecnológica Nacional – Facultad Regional Resistencia<br>French 414, Resistencia, Chaco, Argentina. |
 | **Nombre del documento** | Bitácora técnica – Visor SIG Chaco |
-| **Versión/Edición** | 0.18.0 |
-| **Fecha de versión** | 30/11/2026 |
+| **Versión/Edición** | 0.18.1 |
+| **Fecha de versión** | 01/12/2026 |
 
 ## Control de versiones
 
 | Versión | Fecha | Cambios |
 |---|---|---|
+| 0.18.1 | 01/12/2026 | El entorno de ejemplo habilita el alta en elementos_relevados y localidades |
 | 0.18.0 | 30/11/2026 | Unión de GeOS con el alta en capas del IGN y las mejoras del catálogo del visor; GeOS prepara elementos en cualquier capa habilitada respetando su geometría |
 | 0.17.0 | 30/11/2026 | Chat del asistente acoplado al mapa, con botón en la esquina inferior derecha y mascota propia (ADR-0020); El asistente pasa a llamarse GeOS |
 | 0.16.0 | 29/11/2026 | Asistente conversacional del visor con DeepSeek y diez herramientas, con análisis espaciales y alta asistida (ADR-0019) |
@@ -1451,6 +1452,30 @@ Unir `feature/visor-mejoras` (alta en capas del IGN y carga de varias capas desd
 
 - [PENDIENTE] Probar con DeepSeek real el alta desde GeOS en una capa del IGN.
 - Nota: los commits anteriores a la unión citan ADR-0018 para GeOS; corresponde al actual ADR-0019.
+
+## 6.25 01/12/2026 — Capas editables en el entorno de ejemplo
+
+*EmaZaracho · Decisiones: ADR-0018*
+
+### Objetivo
+
+Que una instalación nueva pueda agregar elementos también en `localidades` sin editar la configuración a mano.
+
+### Trabajo realizado
+
+- `.env.example`: `GEOSERVER_CAPAS_EDITABLES=elementos_relevados,localidades`, con el aviso de que una carga completa de capas borra lo agregado a las del IGN.
+
+### Problemas y soluciones
+
+- El valor por defecto del código sigue siendo `elementos_relevados` (ADR-0018); cambia solo el ejemplo que se copia a `.env`.
+
+### Verificación
+
+- Cambio de configuración de ejemplo; no se corrieron pruebas de la aplicación.
+
+### Pendientes
+
+- Las instalaciones que ya tienen `.env` tienen que agregar la capa por su cuenta.
 
 # 7 Riesgos y pendientes
 

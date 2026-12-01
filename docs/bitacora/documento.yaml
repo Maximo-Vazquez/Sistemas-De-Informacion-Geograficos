@@ -30,7 +30,7 @@ encabezado:
   - Bitácora técnica
 
 # SemVer: major al cerrar una entrega, minor por contenido nuevo, patch por correcciones.
-version: 0.18.0
+version: 0.18.1
 versiones:
   - version: 0.1.0
     fecha: 2026-10-22
@@ -144,3 +144,7 @@ versiones:
     cambios:
       - Unión de GeOS con el alta en capas del IGN y las mejoras del catálogo del visor
       - GeOS prepara elementos en cualquier capa habilitada respetando su geometría
+  - version: 0.18.1
+    fecha: 2026-12-01
+    cambios:
+      - El entorno de ejemplo habilita el alta en elementos_relevados y localidades
