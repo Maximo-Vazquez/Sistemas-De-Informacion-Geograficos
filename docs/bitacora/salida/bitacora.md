@@ -24,7 +24,7 @@
 
 | Versión | Fecha | Cambios |
 |---|---|---|
-| 0.19.0 | 02/12/2026 | Pictogramas, trazos y tramas temáticas para las capas del visor; Leyendas HTML con muestras vectoriales del estilo activo de GeoServer (ADR-0021) |
+| 0.19.0 | 02/12/2026 | Colores distintos para los resultados de la consulta (por elemento en punto, por capa en área); Alto ajustable entre el mapa y la tabla de atributos; Diagnóstico de "Loose bbox" en la consulta por área |
 | 0.18.1 | 01/12/2026 | El entorno de ejemplo habilita el alta en elementos_relevados y localidades |
 | 0.18.0 | 30/11/2026 | Unión de GeOS con el alta en capas del IGN y las mejoras del catálogo del visor; GeOS prepara elementos en cualquier capa habilitada respetando su geometría |
 | 0.17.0 | 30/11/2026 | Chat del asistente acoplado al mapa, con botón en la esquina inferior derecha y mascota propia (ADR-0020); El asistente pasa a llamarse GeOS |
@@ -178,7 +178,6 @@ Tabla: Resumen de decisiones
 | ADR-0018 | Alta de elementos en capas del IGN habilitadas por configuración | aceptada | 29/11/2026 |
 | ADR-0019 | Asistente conversacional del visor con DeepSeek | aceptada | 29/11/2026 |
 | ADR-0020 | Ubicación del chat del asistente en el visor | aceptada | 30/11/2026 |
-| ADR-0021 | Leyenda accesible a partir del estilo publicado | aceptada | 02/12/2026 |
 
 ## 5.1 ADR-0001 — Django con allauth y login de Google estándar
 
@@ -714,27 +713,6 @@ Pautas consultadas:
 - Con el panel abierto el mapa es más chico; en pantallas bajas los controles pasan a dos columnas.
 - En celulares el mapa queda en la mitad superior.
 - No se hicieron pruebas con usuarios.
-
-## 5.21 ADR-0021 — Leyenda accesible a partir del estilo publicado
-
-*Estado: aceptada · Fecha: 02/12/2026*
-
-### Contexto
-
-El visor mostraba los títulos y las muestras de cada capa dentro de un PNG. Al ampliar el texto o cambiar el tema, las etiquetas conservaban el tamaño y el fondo de la imagen.
-
-### Opciones consideradas
-
-- Mantener en React una copia del catálogo de símbolos y sus clases.
-- Leer las reglas del estilo activo a través de la operación WMS `GetLegendGraphic` con el formato `application/json`.
-
-### Decisión
-
-GeoServer define las formas y los colores. React pide la leyenda de la capa cuando la fila se aproxima al área visible y presenta cada clase como texto HTML con una muestra vectorial. Los pictogramas puntuales se definen como polígonos WKT en el SLD. Los trazos superpuestos y las tramas conservan el orden de dibujo. [Leyendas JSON de GeoServer](https://docs.geoserver.org/latest/en/user/services/wms/get_legend_graphic/index.html)
-
-### Consecuencias
-
-La leyenda refleja el estilo publicado en cada espacio de trabajo y reutiliza la respuesta durante la visita. Los cambios de tema se aplican a las etiquetas. Si falla la consulta, la persona puede reintentar desde la fila. Los tipos de símbolo externos que el visor aún no sabe representar conservan el nombre de la clase.
 
 # 6 Bitácora de trabajo
 
@@ -1500,30 +1478,33 @@ Que una instalación nueva pueda agregar elementos también en `localidades` sin
 
 - Las instalaciones que ya tienen `.env` tienen que agregar la capa por su cuenta.
 
-## 6.26 02/12/2026 — Pictogramas y leyendas de las capas del visor
+## 6.26 02/12/2026 — Colores en los resultados de la consulta y alto ajustable de la tabla
 
-*Asistencia técnica del proyecto · Decisiones: ADR-0021*
+*Asistencia técnica del proyecto*
 
 ### Objetivo
 
-Reconocer los elementos por su forma en el mapa y leer la clasificación de cada capa en el panel del visor.
+Distinguir en el mapa los elementos que devuelve una consulta y permitir repartir el alto entre el mapa y la tabla de atributos.
 
 ### Trabajo realizado
 
-- Se ajustaron los estilos de las 47 capas IGN, la capa de relevamientos y los cuatro resultados de la RN 11. Educación usa un libro abierto, salud una cruz, seguridad un escudo y aeropuertos un avión. Los caminos tienen trazos distintos. Los cultivos y humedales tienen tramas orientadas.
-- El panel lee las reglas WMS en JSON. Cada fila expone su nombre como texto y dibuja su muestra con los colores, contornos, guiones y rellenos que informa GeoServer.
-- Los dos scripts de publicación aceptan `--solo-estilos` para actualizar la cartografía de capas existentes.
-- Se probaron los 52 SLD (73 reglas) con pedidos WMS al GeoServer 2.27.2 local. Se comprobaron cuatro mapas centrados en entidades reales de educación, salud, puentes y aeropuertos. Las consultas usaron estilos temporales por petición.
-- Se verificaron el catálogo, las clases, el reintento y los símbolos en Chrome con el frontend compilado. Se tomaron capturas del panel en claro, oscuro y tamaño móvil. Pasaron los 66 tests de Django con SQLite en memoria, Ruff, TypeScript, el build y el control de colores.
+- La consulta por punto pinta cada elemento encontrado con un color distinto. En una intersección de la red vial, cada uno de los cuatro tramos se ve en su color. El globo muestra junto a la capa un punto del color del elemento que describe, y el elemento seleccionado se dibuja más grueso y con halo.
+- La consulta por área usa un color por capa, porque devuelve decenas de elementos. Cada pestaña de la tabla de atributos lleva el punto del color de su capa.
+- Los colores salen de los tokens `chart-1` a `chart-5` del tema, con variantes claras y oscuras. `mapa/colores-consulta.ts` concentra la paleta para el mapa (tokens) y para el globo y la tabla (clases de Tailwind).
+- El mapa y la tabla de atributos están en un grupo de paneles redimensionable (`components/ui/resizable`). La manija entre ambos cambia el reparto con el mouse o con el teclado. La tabla ocupa entre el 15 % y el 75 % del alto. El panel del mapa no se desmonta al abrir o cerrar la tabla, así OpenLayers conserva su vista.
+- En el GeoServer local se desactivó "Loose bbox" del almacén `sig_ign`. La consulta por área devolvía provincias que el rectángulo no tocaba (Corrientes o Formosa al seleccionar cerca de Resistencia), porque comparaba solo los rectángulos envolventes. Con el cambio, GeoServer coincide con `ST_Intersects` de PostGIS.
+- Pasaron el chequeo de tipos de TypeScript, `check:colores` y la compilación del frontend.
 
 ### Problemas y soluciones
 
-- La primera prueba de renderizado mostró pictogramas invertidos. Se corrigió la conversión entre el eje vertical de la cuadrícula de diseño y el de GeoServer y se repitió la verificación.
-- El espacio local contiene 48 capas y carece de las tablas publicadas del análisis RN 11. Se validaron los cuatro estilos de análisis contra capas publicadas de geometría equivalente.
+- En la consulta por punto, los cuatro tramos de un cruce son un resultado correcto: la capa `red_vial` corta los caminos en cada intersección y los cuatro llegan al punto consultado. Los colores permiten diferenciarlos.
 
 ### Pendientes
 
-- Revisar la representación del análisis sobre sus cuatro capas en una instalación donde estén publicadas.
+- [PENDIENTE] Agregar `"Loose bbox": "false"` a los parámetros del almacén en `scripts/cargar_capas_ign.py` y explicar cómo desactivarlo en las instalaciones existentes. Por ahora el arreglo está solo en un GeoServer local.
+- [PENDIENTE] Decidir con el equipo si la consulta por punto descarta los polígonos que contienen el clic, como la provincia, cuando también toca puntos o líneas.
+- El ámbar (`chart-4`) se parece al naranja de la red vial. Si se confunden, conviene cambiar el orden de la paleta.
+- No se ejecutaron las pruebas Playwright.
 
 # 7 Riesgos y pendientes
 

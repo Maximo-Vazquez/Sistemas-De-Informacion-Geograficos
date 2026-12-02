@@ -41,6 +41,11 @@ export function useConsulta(
     try {
       const grupos = await buscar(actual.signal)
       if (actual.signal.aborted) return
+      // Por punto, cada elemento lleva su color; por rectángulo (decenas de elementos), uno por capa.
+      let numero = 0
+      grupos.forEach((grupo, indiceGrupo) => {
+        for (const elemento of grupo.elementos) elemento.feature.set("color", tipo === "punto" ? numero++ : indiceGrupo)
+      })
       fuente.addFeatures(grupos.flatMap((grupo) => grupo.elementos.map((elemento) => elemento.feature)))
       setConsulta({ estado: "listo", tipo, grupos, coordenada })
       // En la consulta por punto, el globo arranca mostrando el primer elemento.

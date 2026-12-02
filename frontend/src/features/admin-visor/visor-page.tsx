@@ -4,6 +4,7 @@ import { useTheme } from "next-themes"
 import { Layers } from "lucide-react"
 import { AdminLayout } from "@/components/admin/admin-layout"
 import { Button } from "@/components/ui/button"
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { useDjangoMessages } from "@/lib/use-django-messages"
 import { cn } from "@/lib/utils"
@@ -190,56 +191,67 @@ export function VisorPage({ data }: { data: VisorData }) {
           {panelCapas}
         </aside>
         <div className="@container flex min-h-[60dvh] min-w-0 flex-1 flex-col md:min-h-0">
-          <MarcoAsistente
-            abierto={asistenteAbierto}
-            onCambiar={setAsistenteAbierto}
-            config={data.asistente}
-            csrf={data.csrf}
-            contexto={asistente.contexto}
-            hayDibujos={asistente.hayDibujos}
-          >
-            <div
-              ref={contenedor}
-              role="region"
-              aria-label="Mapa"
-              className={cn("absolute inset-0 bg-muted/40", herramienta !== "navegar" && "cursor-crosshair")}
-            />
-            {/* Si el mapa es bajo, los grupos de botones pasan a otra columna en vez de cortarse. */}
-            <div className="pointer-events-none absolute top-3 bottom-22 left-3 flex flex-col flex-wrap content-start items-start gap-2 *:pointer-events-auto">
-              <Sheet>
-                <SheetTrigger render={<Button variant="outline" size="icon" className="shadow-lg md:hidden" aria-label="Capas" />}>
-                  <Layers />
-                </SheetTrigger>
-                <SheetContent side="left" className="flex w-80 flex-col gap-0 p-0">
-                  <SheetHeader>
-                    <SheetTitle>Capas</SheetTitle>
-                  </SheetHeader>
-                  {panelCapas}
-                </SheetContent>
-              </Sheet>
-              <BarraHerramientas herramienta={herramienta} onCambiar={cambiarHerramienta} />
-              <ControlesZoom mapa={mapa} onInicio={verExtensionInicial} />
-            </div>
-            {panelHerramienta && (
-              <div className="pointer-events-none absolute inset-x-3 bottom-24 flex max-h-[45%] flex-col justify-end md:top-3 md:right-3 md:left-auto md:max-h-none md:justify-start">
-                {panelHerramienta}
-              </div>
+          {/* Mapa y tabla de atributos comparten el alto; la manija entre ambos cambia el reparto.
+              El panel del mapa no se desmonta al abrir o cerrar la tabla, así OpenLayers conserva su vista. */}
+          <ResizablePanelGroup orientation="vertical" className="min-h-0 flex-1">
+            <ResizablePanel id="mapa" minSize="25%" className="flex min-h-0 flex-col">
+              <MarcoAsistente
+                abierto={asistenteAbierto}
+                onCambiar={setAsistenteAbierto}
+                config={data.asistente}
+                csrf={data.csrf}
+                contexto={asistente.contexto}
+                hayDibujos={asistente.hayDibujos}
+              >
+                <div
+                  ref={contenedor}
+                  role="region"
+                  aria-label="Mapa"
+                  className={cn("absolute inset-0 bg-muted/40", herramienta !== "navegar" && "cursor-crosshair")}
+                />
+                {/* Si el mapa es bajo, los grupos de botones pasan a otra columna en vez de cortarse. */}
+                <div className="pointer-events-none absolute top-3 bottom-22 left-3 flex flex-col flex-wrap content-start items-start gap-2 *:pointer-events-auto">
+                  <Sheet>
+                    <SheetTrigger render={<Button variant="outline" size="icon" className="shadow-lg md:hidden" aria-label="Capas" />}>
+                      <Layers />
+                    </SheetTrigger>
+                    <SheetContent side="left" className="flex w-80 flex-col gap-0 p-0">
+                      <SheetHeader>
+                        <SheetTitle>Capas</SheetTitle>
+                      </SheetHeader>
+                      {panelCapas}
+                    </SheetContent>
+                  </Sheet>
+                  <BarraHerramientas herramienta={herramienta} onCambiar={cambiarHerramienta} />
+                  <ControlesZoom mapa={mapa} onInicio={verExtensionInicial} />
+                </div>
+                {panelHerramienta && (
+                  <div className="pointer-events-none absolute inset-x-3 bottom-24 flex max-h-[45%] flex-col justify-end md:top-3 md:right-3 md:left-auto md:max-h-none md:justify-start">
+                    {panelHerramienta}
+                  </div>
+                )}
+                {/* Deja libre la esquina inferior derecha para el botón del asistente. */}
+                <div className="absolute bottom-3 left-3 max-w-[calc(100%-6.25rem)]">
+                  <BarraEstado estado={estadoMapa} />
+                </div>
+              </MarcoAsistente>
+            </ResizablePanel>
+            {conTabla && (
+              <>
+                <ResizableHandle withHandle aria-label="Cambiar el alto de la tabla de atributos" />
+                <ResizablePanel id="tabla" defaultSize="40%" minSize="15%" maxSize="75%" className="flex min-h-0 flex-col">
+                  <TablaAtributos
+                    key={resultado.grupos.map((grupo) => grupo.capa.nombre).join()}
+                    grupos={resultado.grupos}
+                    seleccion={consulta.seleccion}
+                    onSeleccionar={consulta.seleccionar}
+                    onDetalle={setDetalleId}
+                    onCerrar={consulta.limpiar}
+                  />
+                </ResizablePanel>
+              </>
             )}
-            {/* Deja libre la esquina inferior derecha para el botón del asistente. */}
-            <div className="absolute bottom-3 left-3 max-w-[calc(100%-6.25rem)]">
-              <BarraEstado estado={estadoMapa} />
-            </div>
-          </MarcoAsistente>
-          {conTabla && (
-            <TablaAtributos
-              key={resultado.grupos.map((grupo) => grupo.capa.nombre).join()}
-              grupos={resultado.grupos}
-              seleccion={consulta.seleccion}
-              onSeleccionar={consulta.seleccionar}
-              onDetalle={setDetalleId}
-              onCerrar={consulta.limpiar}
-            />
-          )}
+          </ResizablePanelGroup>
         </div>
       </div>
       {conGlobo &&
