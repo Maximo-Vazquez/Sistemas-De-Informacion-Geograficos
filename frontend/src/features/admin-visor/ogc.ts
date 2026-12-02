@@ -42,9 +42,8 @@ export function urlLeyenda(wmsUrl: string, capa: string) {
     service: "WMS",
     version: "1.3.0",
     request: "GetLegendGraphic",
-    format: "image/png",
+    format: "application/json",
     layer: capa,
-    legend_options: "fontAntiAliasing:true;forceLabels:on;fontName:SansSerif;fontSize:11",
   })
   return `${wmsUrl}?${params}`
 }

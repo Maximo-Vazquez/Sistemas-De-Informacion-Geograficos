@@ -48,7 +48,7 @@ const TITULOS: Record<string, string> = {
   infraestructura_aeroportuaria_punto: "Aeropuertos y aeródromos",
   infraestructura_hidro: "Infraestructura hidráulica",
   isla: "Islas",
-  limite_politico_administrativo_lim: "Límites departamentales",
+  limite_politico_administrativo_lim: "Costas y límites políticos",
   localidades: "Localidades",
   lineas_de_conduccion_ene: "Líneas de conducción eléctrica",
   marcas_y_senales: "Marcas y señales",

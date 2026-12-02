@@ -6,8 +6,8 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
 import { cn } from "@/lib/utils"
-import { urlLeyenda } from "../ogc"
 import type { CapaWms } from "../types"
+import { LeyendaCapa } from "./leyenda-capa"
 
 // Una capa en el mapa: arrastrar para cambiar el orden de dibujo, ojo para ocultarla sin
 // quitarla, y desplegable con su leyenda (clases del estilo) y la opacidad.
@@ -66,13 +66,7 @@ export function FilaCapa({ capa, oculta, opacidad, wmsUrl, onVisible, onOpacidad
       </div>
       {abierta && (
         <div className="flex flex-col gap-2 px-3 pb-3 pl-8">
-          {/* Fondo claro fijo: GeoServer dibuja la leyenda con texto oscuro. */}
-          <img
-            src={urlLeyenda(wmsUrl, capa.nombre)}
-            alt={`Simbología de ${capa.titulo}`}
-            loading="lazy"
-            className={cn("max-w-full self-start rounded-md bg-white p-1 ring-1 ring-border", oculta && "opacity-50")}
-          />
+          <LeyendaCapa key={wmsUrl} wmsUrl={wmsUrl} capa={capa} />
           <div className="flex items-center gap-3 text-xs text-muted-foreground">
             <span>Opacidad</span>
             <Slider

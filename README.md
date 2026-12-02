@@ -71,6 +71,17 @@ Para preparar una instalación nueva se necesita el ZIP del SIG IGN 250 en `docs
 
 El script carga los shapefiles con `ogr2ogr` de la imagen oficial de GDAL, crea la capa editable, publica todo en GeoServer y aplica la simbología por clases de `scripts/simbologia_ign.py` (ADR-0014), que es la que muestra la leyenda del visor. Se puede repetir: recrea las tablas y actualiza los estilos. Las 47 capas suman 570.443 elementos.
 
+Para actualizar la cartografía de **capas ya publicadas**, elegí el espacio que usa el visor y corré solo los estilos. En PowerShell, para una instalación con el espacio `ign_cargado`:
+
+```powershell
+$env:GEOSERVER_WORKSPACE = "ign_cargado"
+python scripts/cargar_capas_ign.py --solo-estilos
+# Si publicaste también los cuatro resultados de la RN 11:
+python scripts/publicar_analisis_rn11.py --solo-estilos
+```
+
+Este modo actualiza los SLD en GeoServer y conserva las tablas y los relevamientos. Usá `ign` si ese es tu espacio. Al recargar el visor, cada capa desplegada muestra las clases de su estilo WMS como texto y muestras vectoriales. Las clases con escala mínima de visualización indican cuánto hay que acercarse.
+
 Si tenés el volumen `datos_gis` de la versión anterior (servicio `gisdb`), ya no se usa: corré el script para cargar `postgis` y borralo con `docker volume rm <proyecto>_datos_gis`.
 
 El [inventario de capas y cambios](docs/bitacora/secciones/09-inventario-capas-ign.md) detalla los nombres, geometrías, cantidades, verificaciones y pendientes para el equipo.

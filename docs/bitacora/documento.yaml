@@ -30,7 +30,7 @@ encabezado:
   - Bitácora técnica
 
 # SemVer: major al cerrar una entrega, minor por contenido nuevo, patch por correcciones.
-version: 0.18.1
+version: 0.19.0
 versiones:
   - version: 0.1.0
     fecha: 2026-10-22
@@ -148,3 +148,8 @@ versiones:
     fecha: 2026-12-01
     cambios:
       - El entorno de ejemplo habilita el alta en elementos_relevados y localidades
+  - version: 0.19.0
+    fecha: 2026-12-02
+    cambios:
+      - Pictogramas, trazos y tramas temáticas para las capas del visor
+      - Leyendas HTML con muestras vectoriales del estilo activo de GeoServer (ADR-0021)

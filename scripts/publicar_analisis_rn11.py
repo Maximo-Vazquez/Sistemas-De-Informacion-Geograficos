@@ -15,33 +15,34 @@ import json
 import subprocess
 import sys
 
-from cargar_capas_ign import CLAVE, DB, ESPACIO, RAIZ, USUARIO, geoserver
-from simbologia_ign import Clase, Estilo, linea, poligono, punto, sld, texto
+from cargar_capas_ign import CLAVE, DB, ESPACIO, RAIZ, USUARIO, geoserver, publicar_estilo
+from pictogramas_ign import marca
+from simbologia_ign import Clase, Estilo, linea, poligono, punto, sld, texto, trama
 
 ALMACEN = "analisis"
-TIPO_SLD = "application/vnd.ogc.sld+xml"
 
 ROJO, NARANJA, AMBAR, AZUL = "#d7263d", "#f46036", "#f9c74f", "#1b4f9c"
 
 # Capa -> (título, estilo). El orden es el de dibujo: las áreas abajo, los puentes arriba.
 CAPAS = {
     "rn11_areas": ("Áreas de influencia de la RN 11", Estilo("Áreas de influencia", atributo="categoria", clases=[
-        Clase("De 10 a 20 km", poligono(AMBAR, "#c99a1e", 0.28, 0.8), ("10 a 20 km",)),
+        Clase("De 10 a 20 km", poligono(AMBAR, "#c99a1e", 0.24, 0.8) + trama("slash", "#c99a1e", 12),
+              ("10 a 20 km",)),
         Clase("Hasta 10 km", poligono(NARANJA, "#c4471f", 0.32, 0.8), ("0 a 10 km",)),
     ])),
     "rn11_chaco": ("Traza de la RN 11 en el Chaco", Estilo("Traza de la RN 11", clases=[
-        Clase("RN 11 (172 km en el Chaco)", linea("#ffffff", 7) + linea(ROJO, 4)),
+        Clase("Traza de la RN 11", linea("#ffffff", 6) + linea(ROJO, 3.5)),
     ])),
     "rn11_localidades": ("Localidades en el área de influencia", Estilo(
         "Localidades afectadas", atributo="clase", etiqueta="nombre", clases=[
             Clase("Fuera del Chaco (no se cuenta)", punto("circle", "#9e9e9e", 6) + texto("nombre", 9),
                   ("Fuera del Chaco",)),
-            Clase("Localidad a 10–20 km", punto("circle", AMBAR, 8) + texto("nombre", 10), ("10 a 20 km",)),
-            Clase("Localidad hasta 10 km", punto("circle", NARANJA, 9) + texto("nombre", 11, negrita=True),
+            Clase("Localidad a 10–20 km", punto(marca("rombo"), AMBAR, 9) + texto("nombre", 10), ("10 a 20 km",)),
+            Clase("Localidad hasta 10 km", punto("square", NARANJA, 9) + texto("nombre", 11, negrita=True),
                   ("0 a 10 km",)),
         ])),
     "rn11_puentes": ("Puentes sobre la RN 11", Estilo("Puentes de la RN 11", clases=[
-        Clase("Puente sobre la traza", punto("square", AZUL, 11) + texto("numero", 9, negrita=True)),
+        Clase("Puente sobre la traza", punto(marca("puente"), AZUL, 16) + texto("numero", 9, negrita=True)),
     ])),
 }
 
@@ -77,10 +78,14 @@ def crear_almacen():
     print(f"Almacén {ALMACEN}: {estado}")
 
 
+def publicar_estilo_analisis(capa, estilo):
+    nombre = f"analisis_{capa}"
+    publicar_estilo(capa, nombre, sld(nombre, estilo).encode())
+
+
 def publicar():
     crear_almacen()
     tipos = f"workspaces/{ESPACIO}/datastores/{ALMACEN}/featuretypes"
-    estilos = f"workspaces/{ESPACIO}/styles"
     for capa, (titulo, estilo) in CAPAS.items():
         # QGIS recrea las tablas en cada corrida: se vuelve a publicar para que GeoServer relea el esquema.
         if geoserver("GET", f"{tipos}/{capa}") == 200:
@@ -88,15 +93,7 @@ def publicar():
             geoserver("DELETE", f"{tipos}/{capa}")
         geoserver("POST", tipos, {"featureType": {"name": capa, "nativeName": capa, "title": titulo,
                                                   "srs": "EPSG:4326"}})
-        nombre = f"analisis_{capa}"
-        contenido = sld(nombre, estilo).encode()
-        if geoserver("GET", f"{estilos}/{nombre}.json") == 404:
-            geoserver("POST", f"{estilos}?name={nombre}", contenido, TIPO_SLD)
-        else:
-            geoserver("PUT", f"{estilos}/{nombre}", contenido, TIPO_SLD)
-        estado = geoserver("PUT", f"layers/{ESPACIO}:{capa}",
-                           {"layer": {"defaultStyle": {"name": f"{ESPACIO}:{nombre}"}}})
-        print(f"Publicada {ESPACIO}:{capa} con estilo {nombre} ({estado})")
+        publicar_estilo_analisis(capa, estilo)
 
 
 def mostrar(resumen: dict):
@@ -110,7 +107,12 @@ def mostrar(resumen: dict):
 
 
 def main():
-    argparse.ArgumentParser(description=__doc__.splitlines()[0]).parse_args()
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--solo-estilos", action="store_true", help="actualiza estilos de resultados ya publicados")
+    if parser.parse_args().solo_estilos:
+        for capa, (_, estilo) in CAPAS.items():
+            publicar_estilo_analisis(capa, estilo)
+        return
     resumen = leer_resumen()
     publicar()
     mostrar(resumen)

@@ -5,6 +5,7 @@ oficial de GDAL (ogr2ogr) dentro de la red de Compose, así que no hace falta in
 
     python scripts/cargar_capas_ign.py              # carga y publica todas las capas
     python scripts/cargar_capas_ign.py --solo-publicar   # publica capas y estilos sin recargar
+    python scripts/cargar_capas_ign.py --solo-estilos    # actualiza solo la cartografía publicada
 
 También crea la capa editable `elementos_relevados` (carga de elementos desde el visor) y aplica
 la simbología: las 47 capas del IGN con los SLD que genera `scripts/simbologia_ign.py` (ADR-0014) y
@@ -163,23 +164,39 @@ def estilos() -> list[tuple[str, str, bytes]]:
     return [*generados, (EDITABLE, ESTILO_EDITABLE, editable)]
 
 
-def publicar_estilos():
-    sld = "application/vnd.ogc.sld+xml"
+def publicar_estilo(capa, estilo, contenido):
     ruta = f"workspaces/{ESPACIO}/styles"
+    estado = geoserver("GET", f"{ruta}/{estilo}.json")
+    if estado == 404:
+        metodo, destino = "POST", f"{ruta}?name={estilo}"
+    elif estado == 200:
+        metodo, destino = "PUT", f"{ruta}/{estilo}"
+    else:
+        sys.exit(f"No se pudo consultar {ESPACIO}:{estilo} (HTTP {estado}).")
+    estado = geoserver(metodo, destino, contenido, "application/vnd.ogc.sld+xml")
+    if estado not in (200, 201):
+        sys.exit(f"No se pudo guardar {ESPACIO}:{estilo} (HTTP {estado}).")
+    capa_gs = {"layer": {"defaultStyle": {"name": f"{ESPACIO}:{estilo}"}}}
+    estado = geoserver("PUT", f"layers/{ESPACIO}:{capa}", capa_gs)
+    if estado != 200:
+        sys.exit(f"No se pudo asignar {estilo} a {ESPACIO}:{capa} (HTTP {estado}).")
+    print(f"Estilo {estilo} -> {ESPACIO}:{capa}")
+
+
+def publicar_estilos():
     for capa, estilo, contenido in estilos():
-        if geoserver("GET", f"{ruta}/{estilo}.json") == 404:
-            geoserver("POST", f"{ruta}?name={estilo}", contenido, sld)
-        else:
-            geoserver("PUT", f"{ruta}/{estilo}", contenido, sld)
-        capa_gs = {"layer": {"defaultStyle": {"name": f"{ESPACIO}:{estilo}"}}}
-        estado = geoserver("PUT", f"layers/{ESPACIO}:{capa}", capa_gs)
-        print(f"Estilo {estilo} -> {capa} ({estado})")
+        publicar_estilo(capa, estilo, contenido)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--solo-publicar", action="store_true", help="no recarga PostGIS")
+    modo = parser.add_mutually_exclusive_group()
+    modo.add_argument("--solo-publicar", action="store_true", help="no recarga PostGIS")
+    modo.add_argument("--solo-estilos", action="store_true", help="actualiza los estilos de capas ya publicadas")
     args = parser.parse_args()
+    if args.solo_estilos:
+        publicar_estilos()
+        return
     extraer()
     shapefiles = sorted(CARPETA.glob("*.shp"))
     if not args.solo_publicar:
