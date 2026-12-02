@@ -5,7 +5,9 @@ import { DataTableColumnHeader } from "@/components/data-table/data-table-column
 import { DataTable } from "@/components/data-table/data-table"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { cn } from "@/lib/utils"
 import { atributos, clavesDestacadas, nombreElemento } from "../catalogo"
+import { fondoDeColor } from "../mapa/colores-consulta"
 import type { GrupoResultados } from "../types"
 
 type Fila = { id: string; nombre: string; valores: Record<string, string> }
@@ -108,14 +110,16 @@ export function TablaAtributos({ grupos, seleccion, onSeleccionar, onDetalle, on
 
   if (!grupo) return null
   return (
-    <section aria-label="Tabla de atributos" className="flex h-72 shrink-0 flex-col border-t bg-background">
+    <section aria-label="Tabla de atributos" className="flex min-h-0 flex-1 flex-col bg-background">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-3 py-2">
         <Table2 className="size-4 text-muted-foreground" aria-hidden="true" />
         <h2 className="text-sm font-medium">Tabla de atributos</h2>
         <Tabs value={grupo.capa.nombre} onValueChange={(valor) => setPestana(String(valor))} className="order-last w-full">
           <TabsList className="max-w-full justify-start overflow-x-auto">
-            {grupos.map((g) => (
+            {grupos.map((g, indice) => (
               <TabsTrigger key={g.capa.nombre} value={g.capa.nombre}>
+                {/* Mismo color que la capa resaltada en el mapa (uno por capa en la consulta por área). */}
+                <span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-full", fondoDeColor(indice))} />
                 {g.capa.titulo}
                 <span className="text-muted-foreground tabular-nums">
                   {g.total > g.elementos.length ? `${g.elementos.length}/${g.total}` : g.total}

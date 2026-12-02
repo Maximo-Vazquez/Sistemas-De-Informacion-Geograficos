@@ -1,5 +1,7 @@
 import { ChevronLeft, ChevronRight, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
+import { colorDeFeature, fondoDeColor } from "../mapa/colores-consulta"
 import { atributosDestacados, nombreElemento } from "../catalogo"
 import type { CapaWms, ElementoConsultado } from "../types"
 
@@ -26,7 +28,10 @@ export function GloboConsulta({ elementos, actual, onCambiar, onVerTodo, onCerra
     >
       <header className="flex items-start gap-2 p-3 pb-2">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="text-xs font-medium text-primary">{elemento.capaWms.titulo}</span>
+          <span className="flex items-center gap-1.5 text-xs font-medium text-primary">
+            <span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-full", fondoDeColor(colorDeFeature(elemento.feature)))} />
+            {elemento.capaWms.titulo}
+          </span>
           <h3 className="truncate text-sm font-semibold">{nombreElemento(propiedades, elemento.id)}</h3>
         </div>
         <Button variant="ghost" size="icon-xs" aria-label="Cerrar" onClick={onCerrar}>

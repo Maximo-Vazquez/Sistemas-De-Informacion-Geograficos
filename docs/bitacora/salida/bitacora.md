@@ -17,13 +17,14 @@
 | **Proyecto** | Visor SIG Chaco |
 | **Lugar de realización** | Universidad Tecnológica Nacional – Facultad Regional Resistencia<br>French 414, Resistencia, Chaco, Argentina. |
 | **Nombre del documento** | Bitácora técnica – Visor SIG Chaco |
-| **Versión/Edición** | 0.18.1 |
-| **Fecha de versión** | 01/12/2026 |
+| **Versión/Edición** | 0.19.0 |
+| **Fecha de versión** | 02/12/2026 |
 
 ## Control de versiones
 
 | Versión | Fecha | Cambios |
 |---|---|---|
+| 0.19.0 | 02/12/2026 | Colores distintos para los resultados de la consulta (por elemento en punto, por capa en área); Alto ajustable entre el mapa y la tabla de atributos; Diagnóstico de "Loose bbox" en la consulta por área |
 | 0.18.1 | 01/12/2026 | El entorno de ejemplo habilita el alta en elementos_relevados y localidades |
 | 0.18.0 | 30/11/2026 | Unión de GeOS con el alta en capas del IGN y las mejoras del catálogo del visor; GeOS prepara elementos en cualquier capa habilitada respetando su geometría |
 | 0.17.0 | 30/11/2026 | Chat del asistente acoplado al mapa, con botón en la esquina inferior derecha y mascota propia (ADR-0020); El asistente pasa a llamarse GeOS |
@@ -1476,6 +1477,34 @@ Que una instalación nueva pueda agregar elementos también en `localidades` sin
 ### Pendientes
 
 - Las instalaciones que ya tienen `.env` tienen que agregar la capa por su cuenta.
+
+## 6.26 02/12/2026 — Colores en los resultados de la consulta y alto ajustable de la tabla
+
+*Asistencia técnica del proyecto*
+
+### Objetivo
+
+Distinguir en el mapa los elementos que devuelve una consulta y permitir repartir el alto entre el mapa y la tabla de atributos.
+
+### Trabajo realizado
+
+- La consulta por punto pinta cada elemento encontrado con un color distinto. En una intersección de la red vial, cada uno de los cuatro tramos se ve en su color. El globo muestra junto a la capa un punto del color del elemento que describe, y el elemento seleccionado se dibuja más grueso y con halo.
+- La consulta por área usa un color por capa, porque devuelve decenas de elementos. Cada pestaña de la tabla de atributos lleva el punto del color de su capa.
+- Los colores salen de los tokens `chart-1` a `chart-5` del tema, con variantes claras y oscuras. `mapa/colores-consulta.ts` concentra la paleta para el mapa (tokens) y para el globo y la tabla (clases de Tailwind).
+- El mapa y la tabla de atributos están en un grupo de paneles redimensionable (`components/ui/resizable`). La manija entre ambos cambia el reparto con el mouse o con el teclado. La tabla ocupa entre el 15 % y el 75 % del alto. El panel del mapa no se desmonta al abrir o cerrar la tabla, así OpenLayers conserva su vista.
+- En el GeoServer local se desactivó "Loose bbox" del almacén `sig_ign`. La consulta por área devolvía provincias que el rectángulo no tocaba (Corrientes o Formosa al seleccionar cerca de Resistencia), porque comparaba solo los rectángulos envolventes. Con el cambio, GeoServer coincide con `ST_Intersects` de PostGIS.
+- Pasaron el chequeo de tipos de TypeScript, `check:colores` y la compilación del frontend.
+
+### Problemas y soluciones
+
+- En la consulta por punto, los cuatro tramos de un cruce son un resultado correcto: la capa `red_vial` corta los caminos en cada intersección y los cuatro llegan al punto consultado. Los colores permiten diferenciarlos.
+
+### Pendientes
+
+- [PENDIENTE] Agregar `"Loose bbox": "false"` a los parámetros del almacén en `scripts/cargar_capas_ign.py` y explicar cómo desactivarlo en las instalaciones existentes. Por ahora el arreglo está solo en un GeoServer local.
+- [PENDIENTE] Decidir con el equipo si la consulta por punto descarta los polígonos que contienen el clic, como la provincia, cuando también toca puntos o líneas.
+- El ámbar (`chart-4`) se parece al naranja de la red vial. Si se confunden, conviene cambiar el orden de la paleta.
+- No se ejecutaron las pruebas Playwright.
 
 # 7 Riesgos y pendientes
 

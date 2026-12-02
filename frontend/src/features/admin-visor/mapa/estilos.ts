@@ -2,6 +2,7 @@ import type { FeatureLike } from "ol/Feature"
 import { LineString, Point } from "ol/geom"
 import { Circle, Fill, RegularShape, Stroke, Style, Text } from "ol/style"
 import { tokenColor } from "@/lib/map-theme"
+import { colorDeFeature, tokenDeColor } from "./colores-consulta"
 
 // Estilos de las capas propias del visor (resaltado, medición y dibujo). Los colores salen de
 // los tokens del tema: marca para lo consultado, ámbar para medir y verde para crear.
@@ -24,10 +25,12 @@ const halo = () =>
     image: new Circle({ radius: 10, fill: new Fill({ color: tokenColor("background", 0.9) }) }),
   })
 
+// Cada resultado de la consulta toma su color (colores-consulta.ts); el seleccionado se engrosa con halo.
 export function estiloResaltado(feature: FeatureLike) {
   if (feature.get("rectangulo")) return estiloGeneral("primary", 1.5, 0.06, [6, 4])
-  if (feature.get("seleccionado")) return [halo(), estiloGeneral("primary", 3.5, 0.25)]
-  return estiloGeneral("primary", 2, 0.12)
+  const token = tokenDeColor(colorDeFeature(feature))
+  if (feature.get("seleccionado")) return [halo(), estiloGeneral(token, 4, 0.3)]
+  return estiloGeneral(token, 2.5, 0.15)
 }
 
 // Cada medición terminada muestra su distancia junto al último vértice.
