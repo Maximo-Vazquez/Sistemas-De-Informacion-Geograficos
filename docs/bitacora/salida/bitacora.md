@@ -17,13 +17,14 @@
 | **Proyecto** | Visor SIG Chaco |
 | **Lugar de realización** | Universidad Tecnológica Nacional – Facultad Regional Resistencia<br>French 414, Resistencia, Chaco, Argentina. |
 | **Nombre del documento** | Bitácora técnica – Visor SIG Chaco |
-| **Versión/Edición** | 0.24.2 |
+| **Versión/Edición** | 0.24.3 |
 | **Fecha de versión** | 03/12/2026 |
 
 ## Control de versiones
 
 | Versión | Fecha | Cambios |
 |---|---|---|
+| 0.24.3 | 03/12/2026 | El botón del buscador mantiene su fondo opaco al pasar el puntero |
 | 0.24.2 | 03/12/2026 | El resultado del buscador queda marcado en el mapa al cerrar su detalle |
 | 0.24.1 | 03/12/2026 | Acceso al buscador con texto visible y ubicación propia sobre el mapa |
 | 0.24.0 | 03/12/2026 | Buscador de atributos en las capas activas con ubicación y detalle del resultado (ADR-0023) |
@@ -1800,7 +1801,29 @@ Encontrar y ubicar elementos de las capas activas mediante sus atributos.
 
 - Evaluar búsquedas por equivalencia de acentos. Actualmente se ignora la diferencia entre mayúsculas y minúsculas.
 
-## 6.35 03/12/2026 — Marca persistente del resultado del buscador
+## 6.35 03/12/2026 — Fondo opaco del botón del buscador
+
+*Asistencia técnica del proyecto*
+
+### Objetivo
+
+Evitar que el botón del buscador se vuelva transparente sobre el mapa.
+
+### Trabajo realizado
+
+- En `buscador-elementos.tsx`, el botón usa `bg-accent` (opaco) al pasar el puntero y con el diálogo abierto, en tema claro y oscuro.
+- La variante compartida `outline-primary` no cambió: en el resto de la aplicación se usa sobre fondos lisos.
+- Se verificaron TypeScript, compilación, control de colores y la prueba de navegador del buscador.
+
+### Problemas y soluciones
+
+- El hover de `outline-primary` aplica `bg-primary/5`, un fondo casi transparente que reemplazaba al `bg-background` del botón y dejaba ver el mapa.
+
+### Pendientes
+
+- La prueba "agrega un punto con atributos a la capa editable" sigue fallando: el panel de Agregar elemento tapa el punto donde hace clic. Viene del cambio de ubicación del botón del buscador.
+
+## 6.36 03/12/2026 — Marca persistente del resultado del buscador
 
 *Asistencia técnica del proyecto*
 

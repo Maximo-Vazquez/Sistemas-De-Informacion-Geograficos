@@ -42,7 +42,7 @@ export function BuscadorElementos({ capas, activas, url, onElegir }: {
   const valido = texto.trim().length >= 2 || /^\d$/.test(texto.trim())
   return (
     <Dialog open={abierto} onOpenChange={setAbierto}>
-      <DialogTrigger render={<Button variant="outline-primary" size="lg" className="w-full justify-start gap-3 rounded-full bg-background px-4 shadow-lg dark:bg-background" aria-label="Buscar elementos en capas activas" />}>
+      <DialogTrigger render={<Button variant="outline-primary" size="lg" className="w-full justify-start gap-3 rounded-full bg-background px-4 shadow-lg hover:bg-accent aria-expanded:bg-accent dark:bg-background dark:hover:bg-accent" aria-label="Buscar elementos en capas activas" />}>
         <Search className="shrink-0" />
         <span className="truncate">Buscar elementos</span>
       </DialogTrigger>
