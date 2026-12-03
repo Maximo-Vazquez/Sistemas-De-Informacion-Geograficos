@@ -18,6 +18,7 @@ import { useDibujo } from "./herramientas/use-dibujo"
 import { useAtajos } from "./herramientas/use-atajos"
 import { useMedicion } from "./herramientas/use-medicion"
 import { estiloDibujo, estiloMedicion, estiloResaltado } from "./mapa/estilos"
+import { duracion } from "./mapa/movimiento"
 import { useCapasActivas } from "./mapa/use-capas-activas"
 import { useEstadoMapa } from "./mapa/use-estado-mapa"
 import { useGlobo } from "./mapa/use-globo"
@@ -26,6 +27,7 @@ import { leerCapas } from "./ogc"
 import type { Herramienta, TipoGeometria, VisorData } from "./types"
 import { Atajos } from "./ui/atajos"
 import { BarraHerramientas } from "./ui/barra-herramientas"
+import { BuscadorElementos } from "./ui/buscador-elementos"
 import { BarraEstado, ControlesZoom } from "./ui/controles-mapa"
 import { DetalleElemento } from "./ui/detalle-elemento"
 import { EstadoConsulta } from "./ui/estado-consulta"
@@ -63,6 +65,7 @@ export function VisorPage({ data }: { data: VisorData }) {
   const [tipoGeometria, setTipoGeometria] = useState<TipoGeometria>("Point")
   const [catalogoAbierto, setCatalogoAbierto] = useState(false)
   const [detalleId, setDetalleId] = useState<string | null>(null)
+  const [encontrado, setEncontrado] = useState<ElementoConCapa | null>(null)
   const [asistenteAbierto, setAsistenteAbierto] = useState(false)
   const [ayudaAbierta, setAyudaAbierta] = useState(false)
   const [capasAbiertas, setCapasAbiertas] = useState(leerPanelCapas)
@@ -112,6 +115,11 @@ export function VisorPage({ data }: { data: VisorData }) {
   const fuenteResaltado = useCapaVectorial(mapa, estiloResaltado, 10_000)
   const fuenteMedicion = useCapaVectorial(mapa, estiloMedicion, 10_001)
   const fuenteDibujo = useCapaVectorial(mapa, estiloDibujo, 10_002)
+  const fuenteBusqueda = useCapaVectorial(mapa, estiloResaltado, 10_003)
+  useEffect(() => {
+    fuenteBusqueda?.clear()
+    if (encontrado && activas.activas.includes(encontrado.capa)) fuenteBusqueda?.addFeature(encontrado.feature)
+  }, [encontrado, fuenteBusqueda, activas.activas])
   const estadoMapa = useEstadoMapa(mapa)
   const consulta = useConsulta(mapa, herramienta, activas.visibles, geoserver, fuenteResaltado)
   const medicion = useMedicion(mapa, herramienta === "medir", fuenteMedicion)
@@ -296,6 +304,16 @@ export function VisorPage({ data }: { data: VisorData }) {
                     </Tooltip>
                   )}
                   <BarraHerramientas herramienta={herramienta} onCambiar={cambiarHerramienta} />
+                  <BuscadorElementos capas={capas} activas={activas.activas} url={geoserver.wfsUrl}
+                    onElegir={(elemento) => {
+                      consulta.limpiar()
+                      if (activas.ocultas.has(elemento.capa)) activas.alternarVisible(elemento.capa)
+                      setEncontrado(elemento)
+                      const geometria = elemento.feature.getGeometry()
+                      if (geometria && geometria.getExtent().every(Number.isFinite)) {
+                        mapa?.getView().fit(geometria.getExtent(), { padding: [64, 64, 64, 64], maxZoom: 16, duration: duracion(400) })
+                      }
+                    }} />
                   <ControlesZoom mapa={mapa} onInicio={verExtensionInicial} />
                 </div>
                 {panelHerramienta && (
@@ -340,6 +358,7 @@ export function VisorPage({ data }: { data: VisorData }) {
         )}
       <Atajos abierto={ayudaAbierta} onAbierto={setAyudaAbierta} />
       <DetalleElemento elemento={elementos.find((elemento) => elemento.id === detalleId) ?? null} onCerrar={() => setDetalleId(null)} />
+      <DetalleElemento elemento={encontrado && activas.activas.includes(encontrado.capa) ? encontrado : null} onCerrar={() => setEncontrado(null)} />
     </AdminLayout>
   )
 }

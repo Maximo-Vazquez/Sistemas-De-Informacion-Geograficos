@@ -17,13 +17,14 @@
 | **Proyecto** | Visor SIG Chaco |
 | **Lugar de realización** | Universidad Tecnológica Nacional – Facultad Regional Resistencia<br>French 414, Resistencia, Chaco, Argentina. |
 | **Nombre del documento** | Bitácora técnica – Visor SIG Chaco |
-| **Versión/Edición** | 0.23.0 |
-| **Fecha de versión** | 02/12/2026 |
+| **Versión/Edición** | 0.24.0 |
+| **Fecha de versión** | 03/12/2026 |
 
 ## Control de versiones
 
 | Versión | Fecha | Cambios |
 |---|---|---|
+| 0.24.0 | 03/12/2026 | Buscador de atributos en las capas activas con ubicación y detalle del resultado (ADR-0023) |
 | 0.23.0 | 02/12/2026 | Panel de capas plegable para ver solo el mapa (botón y tecla L) |
 | 0.22.0 | 02/12/2026 | Relevamiento en una capa por tipo de geometría, con bloqueo hasta terminar el elemento en curso (ADR-0022) |
 | 0.21.0 | 02/12/2026 | El tema Obra RN 11 encuadra la obra; el mapa y el globo respetan la preferencia de menos movimiento; Halo claro en puentes y límites para el modo oscuro; Reintentar en los errores de GeOS y lista de atajos con ? |
@@ -185,6 +186,7 @@ Tabla: Resumen de decisiones
 | ADR-0020 | Ubicación del chat del asistente en el visor | aceptada | 30/11/2026 |
 | ADR-0021 | Leyenda accesible a partir del estilo publicado | aceptada | 02/12/2026 |
 | ADR-0022 | Una capa de relevamiento por tipo de geometría | aceptada | 02/12/2026 |
+| ADR-0023 | Buscar elementos en las capas activas mediante WFS | aceptada | 03/12/2026 |
 
 ## 5.1 ADR-0001 — Django con allauth y login de Google estándar
 
@@ -766,6 +768,27 @@ En **Agregar elemento**, la geometría elegida decide la capa del relevamiento p
 - `GEOSERVER_CAPAS_EDITABLES` lista las tres capas por defecto; cada instalación tiene que actualizar su `.env` si lo había cambiado (por ejemplo, para sumar `localidades`).
 - PostGIS rechaza una geometría de otro tipo en cada tabla, así que la separación no depende solo del visor.
 - La leyenda y la consulta muestran tres capas en el grupo **Relevamiento propio**.
+
+## 5.23 ADR-0023 — Buscar elementos en las capas activas mediante WFS
+
+*Estado: aceptada · Fecha: 03/12/2026*
+
+### Contexto
+
+El visor permitía consultar elementos con el cursor sobre el mapa. Se pidió encontrar elementos por sus atributos en cualquiera de las capas activas.
+
+### Opciones consideradas
+
+- Descargar las capas completas y filtrar en el navegador.
+- Consultar GeoServer mediante filtros WFS al enviar una búsqueda.
+
+### Decisión
+
+El buscador lee el esquema y filtra los atributos de texto y los valores numéricos. Usa filtros OGC con los nombres de campo del esquema y escapa el texto y los comodines. Busca en todas las capas activas o en una capa elegida. Cada capa devuelve hasta veinte resultados, con aviso para afinar la búsqueda cuando existen más.
+
+### Consecuencias
+
+Las consultas se procesan en GeoServer, con hasta cuatro capas simultáneas y treinta segundos por capa. Al modificar la búsqueda o cerrar el diálogo se cancelan los pedidos pendientes. Los resultados se agrupan por capa y los errores parciales identifican las capas afectadas. La selección muestra el elemento, encuadra su geometría y abre los atributos.
 
 # 6 Bitácora de trabajo
 
@@ -1726,6 +1749,31 @@ Cumplir la indicación de la cátedra: cada geometría relevada (punto, línea o
 ### Pendientes
 
 - Cada integrante tiene que correr `python scripts/cargar_capas_ign.py --solo-publicar` y actualizar `GEOSERVER_CAPAS_EDITABLES` en su `.env`.
+
+## 6.33 03/12/2026 — Búsqueda de elementos en capas activas
+
+*Asistencia técnica del proyecto · Decisiones: ADR-0023*
+
+### Objetivo
+
+Encontrar y ubicar elementos de las capas activas mediante sus atributos.
+
+### Trabajo realizado
+
+- Se agregó el botón Buscar elementos en la barra del mapa y un diálogo con filtro por capa.
+- Se implementó la consulta WFS por atributos de texto y valores numéricos, con límites por capa, cancelación y errores parciales.
+- Al elegir un resultado se muestra su capa, se resalta la geometría, se ajusta el encuadre y se abre el detalle de atributos existente.
+- Pasaron la compilación TypeScript, el build y el control de colores.
+- Se probó en Chrome contra GeoServer local, en claro, oscuro y tamaño móvil. Se verificaron búsquedas en varias capas, selección, detalle, límite de veinte resultados y caracteres especiales. Las capturas están en la carpeta local de capturas del buscador.
+- Se agregó una prueba al conjunto del visor para buscar una localidad activa y abrir sus atributos.
+
+### Problemas y soluciones
+
+- La etiqueta del selector de capa se vinculó mediante identificador para que el nombre accesible sea estable.
+
+### Pendientes
+
+- Evaluar búsquedas por equivalencia de acentos. Actualmente se ignora la diferencia entre mayúsculas y minúsculas.
 
 # 7 Riesgos y pendientes
 

@@ -62,6 +62,17 @@ test.describe("Visor", () => {
     await expect(page.getByRole("button", { name: "Ocultar Red vial" })).toHaveCount(0)
   })
 
+  test("busca una localidad activa y abre sus atributos", async ({ page }) => {
+    await page.getByRole("button", { name: "Buscar elementos en capas activas" }).click()
+    const buscador = page.getByRole("dialog", { name: "Buscar elementos", exact: true })
+    await buscador.getByLabel("Capa", { exact: true }).selectOption("localidades")
+    await buscador.getByLabel("Texto o número").fill("resistencia")
+    await buscador.getByRole("button", { name: "Buscar", exact: true }).click()
+    await buscador.getByRole("button", { name: /^Resistencia/ }).first().click()
+    await expect(page.getByRole("heading", { name: "Atributos", exact: true })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Ubicación", exact: true })).toBeVisible()
+  })
+
   test("el tema Obra RN 11 acerca el mapa a la obra", async ({ page }) => {
     const escala = async () => Number((await page.getByLabel("Escala").innerText()).match(/1 : ([\d.]+)/)![1].replaceAll(".", ""))
     const antes = await escala()
