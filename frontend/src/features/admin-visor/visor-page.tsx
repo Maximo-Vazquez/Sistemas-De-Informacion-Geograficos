@@ -266,6 +266,18 @@ export function VisorPage({ data }: { data: VisorData }) {
                   aria-label="Mapa"
                   className={cn("absolute inset-0 bg-muted/40", herramienta !== "navegar" && "cursor-crosshair")}
                 />
+                <div className="absolute top-3 right-3 left-20 z-10 max-w-72">
+                  <BuscadorElementos capas={capas} activas={activas.activas} url={geoserver.wfsUrl}
+                    onElegir={(elemento) => {
+                      consulta.limpiar()
+                      if (activas.ocultas.has(elemento.capa)) activas.alternarVisible(elemento.capa)
+                      setEncontrado(elemento)
+                      const geometria = elemento.feature.getGeometry()
+                      if (geometria && geometria.getExtent().every(Number.isFinite)) {
+                        mapa?.getView().fit(geometria.getExtent(), { padding: [64, 64, 64, 64], maxZoom: 16, duration: duracion(400) })
+                      }
+                    }} />
+                </div>
                 {/* Si el mapa es bajo, los grupos de botones pasan a otra columna en vez de cortarse. */}
                 <div className="pointer-events-none absolute top-3 bottom-22 left-3 flex flex-col flex-wrap content-start items-start gap-2 *:pointer-events-auto">
                   <Sheet>
@@ -304,20 +316,10 @@ export function VisorPage({ data }: { data: VisorData }) {
                     </Tooltip>
                   )}
                   <BarraHerramientas herramienta={herramienta} onCambiar={cambiarHerramienta} />
-                  <BuscadorElementos capas={capas} activas={activas.activas} url={geoserver.wfsUrl}
-                    onElegir={(elemento) => {
-                      consulta.limpiar()
-                      if (activas.ocultas.has(elemento.capa)) activas.alternarVisible(elemento.capa)
-                      setEncontrado(elemento)
-                      const geometria = elemento.feature.getGeometry()
-                      if (geometria && geometria.getExtent().every(Number.isFinite)) {
-                        mapa?.getView().fit(geometria.getExtent(), { padding: [64, 64, 64, 64], maxZoom: 16, duration: duracion(400) })
-                      }
-                    }} />
                   <ControlesZoom mapa={mapa} onInicio={verExtensionInicial} />
                 </div>
                 {panelHerramienta && (
-                  <div className="pointer-events-none absolute inset-x-3 bottom-24 flex max-h-[45%] flex-col justify-end md:top-3 md:right-3 md:left-auto md:max-h-none md:justify-start">
+                  <div className="pointer-events-none absolute inset-x-3 bottom-24 flex max-h-[45%] flex-col justify-end md:top-18 md:right-3 md:left-auto md:max-h-none md:justify-start">
                     {panelHerramienta}
                   </div>
                 )}

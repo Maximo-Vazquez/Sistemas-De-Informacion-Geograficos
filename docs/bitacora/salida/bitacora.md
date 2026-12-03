@@ -17,13 +17,14 @@
 | **Proyecto** | Visor SIG Chaco |
 | **Lugar de realización** | Universidad Tecnológica Nacional – Facultad Regional Resistencia<br>French 414, Resistencia, Chaco, Argentina. |
 | **Nombre del documento** | Bitácora técnica – Visor SIG Chaco |
-| **Versión/Edición** | 0.24.0 |
+| **Versión/Edición** | 0.24.1 |
 | **Fecha de versión** | 03/12/2026 |
 
 ## Control de versiones
 
 | Versión | Fecha | Cambios |
 |---|---|---|
+| 0.24.1 | 03/12/2026 | Acceso al buscador con texto visible y ubicación propia sobre el mapa |
 | 0.24.0 | 03/12/2026 | Buscador de atributos en las capas activas con ubicación y detalle del resultado (ADR-0023) |
 | 0.23.0 | 02/12/2026 | Panel de capas plegable para ver solo el mapa (botón y tecla L) |
 | 0.22.0 | 02/12/2026 | Relevamiento en una capa por tipo de geometría, con bloqueo hasta terminar el elemento en curso (ADR-0022) |
@@ -1750,7 +1751,30 @@ Cumplir la indicación de la cátedra: cada geometría relevada (punto, línea o
 
 - Cada integrante tiene que correr `python scripts/cargar_capas_ign.py --solo-publicar` y actualizar `GEOSERVER_CAPAS_EDITABLES` en su `.env`.
 
-## 6.33 03/12/2026 — Búsqueda de elementos en capas activas
+## 6.33 03/12/2026 — Acceso visible al buscador
+
+*Asistencia técnica del proyecto*
+
+### Objetivo
+
+Facilitar que la persona encuentre la búsqueda de elementos.
+
+### Trabajo realizado
+
+- El botón muestra una lupa y el texto Buscar elementos, con fondo opaco, borde de marca y forma redondeada.
+- Se ubicó sobre el mapa, junto al extremo superior de las herramientas. Los paneles de herramientas de escritorio se desplazaron para dejar libre el acceso.
+- Se verificaron TypeScript, compilación y control de colores.
+- Se comprobó el acceso al diálogo y la búsqueda en Chrome en claro, oscuro y tamaño móvil.
+
+### Problemas y soluciones
+
+- El icono aislado se confundía con los controles del mapa. La etiqueta visible identifica la acción.
+
+### Pendientes
+
+- Recoger la experiencia del usuario con la nueva ubicación.
+
+## 6.34 03/12/2026 — Búsqueda de elementos en capas activas
 
 *Asistencia técnica del proyecto · Decisiones: ADR-0023*
 
