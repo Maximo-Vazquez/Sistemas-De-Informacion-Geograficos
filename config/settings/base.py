@@ -24,8 +24,12 @@ GEOSERVER_WORKSPACE = env_str("GEOSERVER_WORKSPACE", "ign")
 # La carga de elementos (WFS-T) pasa por Django: el navegador nunca ve la clave de GeoServer.
 GEOSERVER_ADMIN_USER = env_str("GEOSERVER_ADMIN_USER", "admin")
 GEOSERVER_ADMIN_PASSWORD = env_str("GEOSERVER_ADMIN_PASSWORD", "geoserver")
-# Capas en las que el visor puede insertar elementos nuevos.
-GEOSERVER_CAPAS_EDITABLES = env_list("GEOSERVER_CAPAS_EDITABLES", "elementos_relevados")
+# Capas en las que el visor puede insertar elementos nuevos. El relevamiento propio tiene una capa
+# por tipo de geometría (ADR-0022).
+GEOSERVER_CAPAS_EDITABLES = env_list(
+    "GEOSERVER_CAPAS_EDITABLES",
+    "elementos_relevados_punto,elementos_relevados_linea,elementos_relevados_poligono",
+)
 
 # PostGIS de las capas y del análisis de la RN 11 (ADR-0015, ADR-0017). Django solo lo lee.
 # 127.0.0.1 y no localhost: en Windows localhost prueba primero ::1 y Docker publica solo en IPv4,

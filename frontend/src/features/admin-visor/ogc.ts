@@ -162,7 +162,7 @@ export async function describirCapa(wfsUrl: string, capa: string, signal?: Abort
   }
 }
 
-// "MultiPoint" → punto en columna multi; "Geometry" (elementos_relevados) → cualquier tipo.
+// "MultiPoint" → punto en columna multi; "Geometry" (columna genérica) → cualquier tipo.
 function tipoDeColumna(tipoGml = ""): EsquemaCapa["geometria"] {
   const multi = tipoGml.startsWith("Multi")
   const simple = multi ? tipoGml.slice("Multi".length) : tipoGml

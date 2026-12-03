@@ -30,7 +30,7 @@ encabezado:
   - Bitácora técnica
 
 # SemVer: major al cerrar una entrega, minor por contenido nuevo, patch por correcciones.
-version: 0.21.0
+version: 0.23.0
 versiones:
   - version: 0.1.0
     fecha: 2026-10-22
@@ -169,3 +169,11 @@ versiones:
       - El tema Obra RN 11 encuadra la obra; el mapa y el globo respetan la preferencia de menos movimiento
       - Halo claro en puentes y límites para el modo oscuro
       - Reintentar en los errores de GeOS y lista de atajos con ?
+  - version: 0.22.0
+    fecha: 2026-12-02
+    cambios:
+      - Relevamiento en una capa por tipo de geometría, con bloqueo hasta terminar el elemento en curso (ADR-0022)
+  - version: 0.23.0
+    fecha: 2026-12-02
+    cambios:
+      - Panel de capas plegable para ver solo el mapa (botón y tecla L)

@@ -1,6 +1,6 @@
 // Catálogo del SIG IGN 250 para el visor: grupos, nombres legibles, nombres de campos y temas.
 // Los nombres técnicos (tablas y atributos del IGN) nunca se muestran tal cual al usuario.
-import type { CampoCapa } from "./types"
+import type { CampoCapa, TipoGeometria } from "./types"
 
 const GRUPOS: { titulo: string; patron: RegExp }[] = [
   { titulo: "Análisis RN 11", patron: /^rn11_/ },
@@ -17,6 +17,12 @@ const GRUPOS: { titulo: string; patron: RegExp }[] = [
 ]
 
 export const GRUPO_RELEVAMIENTO = "Relevamiento propio"
+// El relevamiento propio guarda cada tipo de geometría en su propia capa (ADR-0022).
+export const CAPAS_RELEVAMIENTO: Record<TipoGeometria, string> = {
+  Point: "elementos_relevados_punto",
+  LineString: "elementos_relevados_linea",
+  Polygon: "elementos_relevados_poligono",
+}
 const GRUPO_OTRAS = "Otras capas"
 
 // Orden de dibujo por defecto: los primeros grupos quedan abajo.
@@ -76,7 +82,9 @@ const TITULOS: Record<string, string> = {
   veg_hidrofila: "Vegetación hidrófila",
   veg_suelo_desnudo: "Suelo desnudo",
   vias_secundarias: "Vías secundarias",
-  elementos_relevados: "Elementos relevados",
+  elementos_relevados_punto: "Elementos relevados (puntos)",
+  elementos_relevados_linea: "Elementos relevados (líneas)",
+  elementos_relevados_poligono: "Elementos relevados (polígonos)",
   rn11_chaco: "Traza de la RN 11",
   rn11_areas: "Áreas de influencia (10 y 20 km)",
   rn11_localidades: "Localidades afectadas",
@@ -165,7 +173,9 @@ const DESTACADOS: Record<string, string[]> = {
   curso_de_agua_hid: ["tipo", "régimen", "cuenca", "navegable"],
   espejo_de_agua_hid: ["tipo", "régimen", "uso"],
   provincias: ["provincia"],
-  elementos_relevados: ["categoria", "descripcion", "responsable", "fecha"],
+  elementos_relevados_punto: ["categoria", "descripcion", "responsable", "fecha"],
+  elementos_relevados_linea: ["categoria", "descripcion", "responsable", "fecha"],
+  elementos_relevados_poligono: ["categoria", "descripcion", "responsable", "fecha"],
   rn11_chaco: ["km"],
   rn11_areas: ["categoria", "km2"],
   rn11_localidades: ["categoria", "distancia_km", "habitantes", "provincia"],

@@ -4,6 +4,7 @@ import { HERRAMIENTAS } from "./barra-herramientas"
 
 const GENERALES: { teclas: string[]; accion: string }[] = [
   { teclas: ["C"], accion: "Abrir el catálogo de capas" },
+  { teclas: ["L"], accion: "Mostrar u ocultar el panel de capas" },
   { teclas: ["G"], accion: "Abrir GeOS" },
   { teclas: ["Esc"], accion: "Volver a Navegar o cerrar el panel abierto" },
   { teclas: ["?"], accion: "Mostrar esta lista" },

@@ -85,7 +85,7 @@ class VisorTests(TestCase):
 
 INSERTAR = (
     b'<Transaction xmlns="http://www.opengis.net/wfs" service="WFS" version="1.1.0">'
-    b'<Insert><elementos_relevados xmlns="http://ign"><nombre>Obra</nombre></elementos_relevados></Insert>'
+    b'<Insert><elementos_relevados_punto xmlns="http://ign"><nombre>Obra</nombre></elementos_relevados_punto></Insert>'
     b"</Transaction>"
 )
 
@@ -111,7 +111,7 @@ class TransaccionVisorTests(TestCase):
         self.assertEqual(self._post(cuerpo).status_code, 400)
 
     def test_rechaza_capas_no_editables(self):
-        cuerpo = INSERTAR.replace(b"elementos_relevados", b"red_vial")
+        cuerpo = INSERTAR.replace(b"elementos_relevados_punto", b"red_vial")
         self.assertEqual(self._post(cuerpo).status_code, 400)
 
     def test_rechaza_xml_invalido(self):
@@ -144,7 +144,8 @@ class PostgisTests(SimpleTestCase):
 RESPUESTA_INSERT = (
     b'<wfs:TransactionResponse xmlns:wfs="http://www.opengis.net/wfs" xmlns:ogc="http://www.opengis.net/ogc">'
     b"<wfs:TransactionSummary><wfs:totalInserted>1</wfs:totalInserted></wfs:TransactionSummary>"
-    b'<wfs:InsertResults><wfs:Feature><ogc:FeatureId fid="elementos_relevados.7"/></wfs:Feature></wfs:InsertResults>'
+    b'<wfs:InsertResults><wfs:Feature><ogc:FeatureId fid="elementos_relevados_punto.7"/></wfs:Feature>'
+    b"</wfs:InsertResults>"
     b"</wfs:TransactionResponse>"
 )
 RESPUESTA_DELETE = (
@@ -171,7 +172,7 @@ class DeshacerAltaTests(TestCase):
         return self.client.post(self.url, json.dumps({"id": fid}), content_type="application/json")
 
     def test_no_deshace_elementos_de_otra_sesion(self):
-        respuesta = self._deshacer("elementos_relevados.1")
+        respuesta = self._deshacer("elementos_relevados_punto.1")
         self.assertEqual(respuesta.status_code, 400)
         self.assertIn("esta sesión", respuesta.json()["error"])
 
@@ -180,22 +181,22 @@ class DeshacerAltaTests(TestCase):
         respuesta_de_geoserver(urlopen, RESPUESTA_INSERT)
         self.client.post(self.insertar, INSERTAR, content_type="text/xml")
         respuesta_de_geoserver(urlopen, RESPUESTA_DELETE)
-        self.assertEqual(self._deshacer("elementos_relevados.7").status_code, 200)
+        self.assertEqual(self._deshacer("elementos_relevados_punto.7").status_code, 200)
         borrado = urlopen.call_args.args[0].data.decode()
-        self.assertIn('<wfs:Delete typeName="elementos_relevados">', borrado)
-        self.assertIn('fid="elementos_relevados.7"', borrado)
+        self.assertIn('<wfs:Delete typeName="elementos_relevados_punto">', borrado)
+        self.assertIn('fid="elementos_relevados_punto.7"', borrado)
         # Ya no figura en la sesión: un segundo pedido se rechaza sin llamar a GeoServer.
-        self.assertEqual(self._deshacer("elementos_relevados.7").status_code, 400)
+        self.assertEqual(self._deshacer("elementos_relevados_punto.7").status_code, 400)
 
     @patch("apps.administracion.services.urllib.request.urlopen")
     def test_si_geoserver_no_borra_informa_el_error_y_conserva_el_id(self, urlopen):
         respuesta_de_geoserver(urlopen, RESPUESTA_INSERT)
         self.client.post(self.insertar, INSERTAR, content_type="text/xml")
         respuesta_de_geoserver(urlopen, b"<wfs:TransactionResponse/>")
-        self.assertEqual(self._deshacer("elementos_relevados.7").status_code, 502)
-        self.assertIn("elementos_relevados.7", self.client.session["visor_altas"])
+        self.assertEqual(self._deshacer("elementos_relevados_punto.7").status_code, 502)
+        self.assertIn("elementos_relevados_punto.7", self.client.session["visor_altas"])
 
     def test_rechaza_identificadores_con_otra_forma(self):
-        for fid in ('x" or 1=1', "elementos_relevados", "../auth_user.1"):
+        for fid in ('x" or 1=1', "elementos_relevados_punto", "../auth_user.1"):
             with self.subTest(fid=fid):
                 self.assertEqual(self._deshacer(fid).status_code, 400)

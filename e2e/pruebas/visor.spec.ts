@@ -14,9 +14,17 @@ function consultarPostgis(sql: string) {
   ).trim()
 }
 
-function borrarElementosDePrueba(tabla = "elementos_relevados") {
-  consultarPostgis(`DELETE FROM ${tabla} WHERE nombre = '${NOMBRE_PRUEBA}'`)
+// Relevamiento propio: una capa por tipo de geometría (ADR-0022).
+const PROPIAS = ["elementos_relevados_punto", "elementos_relevados_linea", "elementos_relevados_poligono"]
+
+function borrarElementosDePrueba(...tablas: string[]) {
+  for (const tabla of tablas.length > 0 ? tablas : PROPIAS) {
+    consultarPostgis(`DELETE FROM ${tabla} WHERE nombre = '${NOMBRE_PRUEBA}'`)
+  }
 }
+
+const contarElementosDePrueba = (tabla: string) =>
+  consultarPostgis(`SELECT count(*) FROM ${tabla} WHERE nombre = '${NOMBRE_PRUEBA}'`)
 
 test.describe("Visor", () => {
   test.use(conSesion)
@@ -59,6 +67,30 @@ test.describe("Visor", () => {
     const antes = await escala()
     await page.getByRole("button", { name: "Obra RN 11" }).click()
     await expect.poll(escala).toBeLessThan(antes / 2)
+  })
+
+  test("el panel de capas se oculta para ver solo el mapa y se recuerda", async ({ page }) => {
+    const mapa = page.getByRole("region", { name: "Mapa" })
+    const panel = page.getByRole("complementary", { name: "Capas" })
+    const ancho = async () => (await mapa.boundingBox())!.width
+    const conPanel = await ancho()
+    await page.getByRole("button", { name: "Ocultar capas" }).click()
+    await expect(panel).toHaveCount(0)
+    await expect.poll(ancho).toBeGreaterThan(conPanel + 200)
+    const mostrar = page.getByRole("button", { name: "Mostrar capas" })
+    await expect(mostrar).toBeFocused()
+
+    // Queda oculto al volver a entrar, y la tecla L lo alterna.
+    await page.reload()
+    await expect(mostrar).toBeVisible()
+    await expect(panel).toHaveCount(0)
+    await page.keyboard.press("l")
+    await expect(panel.getByRole("heading", { name: /Capas en el mapa/ })).toBeVisible()
+    await expect(mostrar).toHaveCount(0)
+    await page.keyboard.press("l")
+    await expect(panel).toHaveCount(0)
+    await mostrar.click()
+    await expect(page.getByRole("button", { name: "Ocultar capas" })).toBeFocused()
   })
 
   test("los atajos de teclado: ? muestra la lista y G abre GeOS", async ({ page }) => {
@@ -123,8 +155,11 @@ test.describe("Visor", () => {
       // Dos clics seguidos cuentan como doble clic y terminarían el trazo solo.
       await page.waitForTimeout(500)
     }
-    for (const [tipo, minimo] of [["Línea", 2], ["Polígono", 3]] as const) {
+    const capa = panel.getByRole("combobox", { name: "Capa" })
+    for (const [tipo, minimo, otro] of [["Línea", 2, "Polígono"], ["Polígono", 3, "Punto"]] as const) {
       await panel.getByRole("button", { name: tipo }).click()
+      // La geometría elige la capa del relevamiento propio.
+      await expect(capa).toHaveValue(tipo === "Línea" ? "elementos_relevados_linea" : "elementos_relevados_poligono")
       for (let punto = 1; punto <= minimo; punto++) {
         await expect(panel.getByRole("button", { name: "Terminar" })).toHaveCount(punto === 1 ? 0 : 1)
         await marcar(0.18 + punto * 0.07, 0.3 + (punto % 2) * 0.2)
@@ -134,12 +169,40 @@ test.describe("Visor", () => {
         }
       }
       await expect(panel.getByText(`${minimo} puntos marcados`)).toBeVisible()
+      // Con el elemento en curso no se puede cambiar de geometría ni de capa.
+      await expect(panel.getByRole("button", { name: otro, exact: true })).toBeDisabled()
+      await expect(capa).toBeDisabled()
       await panel.getByRole("button", { name: "Quitar último punto" }).click()
       await expect(panel.getByText(`${minimo - 1} ${minimo === 2 ? "punto marcado" : "puntos marcados"}`)).toBeVisible()
       await marcar(0.4, 0.7)
       await panel.getByRole("button", { name: "Terminar" }).click()
       await expect(panel.getByRole("button", { name: "Guardar elemento" })).toBeVisible()
+      await expect(panel.getByRole("button", { name: otro, exact: true })).toBeDisabled()
+      await expect(panel.getByText(/Terminá este elemento/)).toBeVisible()
       await panel.getByRole("button", { name: "Descartar" }).click()
+      await expect(panel.getByRole("button", { name: otro, exact: true })).toBeEnabled()
+      await expect(capa).toBeEnabled()
+    }
+  })
+
+  test("una línea se guarda en la capa de líneas", async ({ page }) => {
+    borrarElementosDePrueba()
+    try {
+      await page.keyboard.press("a")
+      const panel = page.getByRole("region", { name: "Agregar elemento" })
+      await panel.getByRole("button", { name: "Línea" }).click()
+      const mapa = page.getByRole("region", { name: "Mapa" })
+      const caja = (await mapa.boundingBox())!
+      await mapa.click({ position: { x: caja.width * 0.25, y: caja.height * 0.4 } })
+      await page.waitForTimeout(500)
+      await mapa.click({ position: { x: caja.width * 0.4, y: caja.height * 0.6 } })
+      await page.keyboard.press("Enter")
+      await panel.getByRole("textbox", { name: "Nombre" }).fill(NOMBRE_PRUEBA)
+      await panel.getByRole("button", { name: "Guardar elemento" }).click()
+      await expect(page.getByText("Elemento guardado en Elementos relevados (líneas).")).toBeVisible()
+      expect(PROPIAS.map(contarElementosDePrueba)).toEqual(["0", "1", "0"])
+    } finally {
+      borrarElementosDePrueba()
     }
   })
 
@@ -157,14 +220,14 @@ test.describe("Visor", () => {
       await panel.getByRole("textbox", { name: "Nombre" }).fill(NOMBRE_PRUEBA)
       await panel.getByRole("textbox", { name: "Categoría" }).fill("Obra vial")
       await panel.getByRole("button", { name: "Guardar elemento" }).click()
-      await expect(page.getByText(/Elemento guardado en Elementos relevados/)).toBeVisible()
-      await expect(page.getByRole("button", { name: "Ocultar Elementos relevados" })).toBeVisible()
+      await expect(page.getByText("Elemento guardado en Elementos relevados (puntos).")).toBeVisible()
+      await expect(page.getByRole("button", { name: "Ocultar Elementos relevados (puntos)" })).toBeVisible()
       // La capa propia no pide confirmación, y el aviso permite deshacer el alta.
       await expect(page.getByRole("alertdialog")).toHaveCount(0)
-      expect(consultarPostgis(`SELECT count(*) FROM elementos_relevados WHERE nombre = '${NOMBRE_PRUEBA}'`)).toBe("1")
+      expect(contarElementosDePrueba("elementos_relevados_punto")).toBe("1")
       await page.getByRole("button", { name: "Deshacer" }).click()
-      await expect(page.getByText(`Se quitó «${NOMBRE_PRUEBA}» de Elementos relevados.`)).toBeVisible()
-      expect(consultarPostgis(`SELECT count(*) FROM elementos_relevados WHERE nombre = '${NOMBRE_PRUEBA}'`)).toBe("0")
+      await expect(page.getByText(`Se quitó «${NOMBRE_PRUEBA}» de Elementos relevados (puntos).`)).toBeVisible()
+      expect(contarElementosDePrueba("elementos_relevados_punto")).toBe("0")
     } finally {
       borrarElementosDePrueba()
     }

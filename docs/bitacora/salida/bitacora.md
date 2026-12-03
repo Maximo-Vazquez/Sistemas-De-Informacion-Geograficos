@@ -17,13 +17,15 @@
 | **Proyecto** | Visor SIG Chaco |
 | **Lugar de realización** | Universidad Tecnológica Nacional – Facultad Regional Resistencia<br>French 414, Resistencia, Chaco, Argentina. |
 | **Nombre del documento** | Bitácora técnica – Visor SIG Chaco |
-| **Versión/Edición** | 0.21.0 |
+| **Versión/Edición** | 0.23.0 |
 | **Fecha de versión** | 02/12/2026 |
 
 ## Control de versiones
 
 | Versión | Fecha | Cambios |
 |---|---|---|
+| 0.23.0 | 02/12/2026 | Panel de capas plegable para ver solo el mapa (botón y tecla L) |
+| 0.22.0 | 02/12/2026 | Relevamiento en una capa por tipo de geometría, con bloqueo hasta terminar el elemento en curso (ADR-0022) |
 | 0.21.0 | 02/12/2026 | El tema Obra RN 11 encuadra la obra; el mapa y el globo respetan la preferencia de menos movimiento; Halo claro en puentes y límites para el modo oscuro; Reintentar en los errores de GeOS y lista de atajos con ? |
 | 0.20.0 | 02/12/2026 | Confirmación antes de agregar elementos a una capa del IGN; Deshacer un elemento recién guardado desde el aviso del visor |
 | 0.19.1 | 02/12/2026 | Botones Terminar y Quitar último punto para marcar líneas y polígonos en el alta |
@@ -101,7 +103,7 @@ La cátedra pide, en grupos de 4 a 5 integrantes y con las capas del SIG IGN 250
 
 ## 3.1 Vista general
 
-Django sirve las páginas y monta pantallas React compiladas con Vite. PostgreSQL guarda los datos de la aplicación. Un servicio PostGIS separado guarda las capas IGN y la capa editable `elementos_relevados`; GeoServer las publica por WMS y WFS y recibe las altas por WFS-T a través de Django (ADR-0016).
+Django sirve las páginas y monta pantallas React compiladas con Vite. PostgreSQL guarda los datos de la aplicación. Un servicio PostGIS separado guarda las capas IGN y las capas editables de relevamiento propio, una por geometría (ADR-0022); GeoServer las publica por WMS y WFS y recibe las altas por WFS-T a través de Django (ADR-0016).
 
 El TPI se ejecuta localmente (ADR-0012): `docker compose up -d db postgis geoserver` levanta las bases y el servidor de mapas, y Django corre en la máquina con `python manage.py runserver`, que migra, compila el frontend y sirve los estáticos.
 
@@ -126,7 +128,7 @@ Tabla: Tecnologías en uso
 | Análisis SIG | QGIS + QGIS MCP | 4.2.2 / 0.14.1 | Análisis del punto b y mapa del punto c |
 | Documentación | Python + Markdown + WeasyPrint | 70.0 | Esta bitácora en PDF |
 | Pruebas de navegador | Playwright (Chromium) | 1.63 | Pruebas de flujos y capturas de pantalla |
-| Base espacial | PostGIS (Docker) | 17-3.5 | 47 capas del SIG IGN 250 y `elementos_relevados` (ADR-0015) |
+| Base espacial | PostGIS (Docker) | 17-3.5 | 47 capas del SIG IGN 250 y las tres de relevamiento propio (ADR-0015, ADR-0022) |
 | Carga de capas | GDAL ogr2ogr (Docker) | 3.11.3 | Shapefiles a PostGIS (`scripts/cargar_capas_ign.py`) |
 | Servidor de mapas | GeoServer (Docker) | 2.27.2 | Servicios WMS y WFS de las capas (ADR-0008) |
 | Biblioteca de mapas | OpenLayers | 10.6.1 | Visor web de Administración (ADR-0009) |
@@ -182,6 +184,7 @@ Tabla: Resumen de decisiones
 | ADR-0019 | Asistente conversacional del visor con DeepSeek | aceptada | 29/11/2026 |
 | ADR-0020 | Ubicación del chat del asistente en el visor | aceptada | 30/11/2026 |
 | ADR-0021 | Leyenda accesible a partir del estilo publicado | aceptada | 02/12/2026 |
+| ADR-0022 | Una capa de relevamiento por tipo de geometría | aceptada | 02/12/2026 |
 
 ## 5.1 ADR-0001 — Django con allauth y login de Google estándar
 
@@ -738,6 +741,31 @@ GeoServer define las formas y los colores. React pide la leyenda de la capa cuan
 ### Consecuencias
 
 La leyenda refleja el estilo publicado en cada espacio de trabajo y reutiliza la respuesta durante la visita. Los cambios de tema se aplican a las etiquetas. Si falla la consulta, la persona puede reintentar desde la fila. Los tipos de símbolo externos que el visor aún no sabe representar conservan el nombre de la clase.
+
+## 5.22 ADR-0022 — Una capa de relevamiento por tipo de geometría
+
+*Estado: aceptada · Fecha: 02/12/2026*
+
+### Contexto
+
+ADR-0016 creó una sola capa editable, `elementos_relevados`, con geometría genérica: puntos, líneas y polígonos convivían en la misma tabla. La cátedra indicó que cada tipo de geometría relevado debe ir en su propia capa. Además, cambiar de geometría con un elemento a medio dibujar lo descartaba sin aviso.
+
+### Opciones consideradas
+
+- Mantener la tabla única y separar los tipos solo en el estilo.
+- Una tabla y una capa publicada por tipo de geometría, con la columna `geom` tipada.
+
+### Decisión
+
+El relevamiento propio usa tres capas en PostGIS y GeoServer: `elementos_relevados_punto` (Point), `elementos_relevados_linea` (LineString) y `elementos_relevados_poligono` (Polygon), con los mismos campos que antes y un estilo cada una (`geoserver/estilos/visor_<capa>.sld`). `scripts/cargar_capas_ign.py` las crea. Si encuentra la tabla anterior, pasa cada elemento (o cada parte, si era múltiple) a la tabla de su tipo, la borra y despublica la capa.
+
+En **Agregar elemento**, la geometría elegida decide la capa del relevamiento propio. Mientras haya un elemento en curso (con el trazo empezado o dibujado sin guardar), no se puede cambiar la geometría ni la capa: primero hay que guardarlo o descartarlo. GeOS respeta la misma regla: elige la capa según la geometría y no reemplaza un elemento en curso.
+
+### Consecuencias
+
+- `GEOSERVER_CAPAS_EDITABLES` lista las tres capas por defecto; cada instalación tiene que actualizar su `.env` si lo había cambiado (por ejemplo, para sumar `localidades`).
+- PostGIS rechaza una geometría de otro tipo en cada tabla, así que la separación no depende solo del visor.
+- La leyenda y la consulta muestran tres capas en el grupo **Relevamiento propio**.
 
 # 6 Bitácora de trabajo
 
@@ -1643,6 +1671,62 @@ Aplicar las cinco mejoras priorizadas a partir de las auditorías de UX y de dis
 
 - Los estilos nuevos de las capas solo se ven en cada GeoServer después de volver a publicarlos.
 
+## 6.31 02/12/2026 — Panel de capas plegable
+
+*EmaZaracho*
+
+### Objetivo
+
+Poder esconder el panel de capas del visor para trabajar solo con el mapa.
+
+### Trabajo realizado
+
+- En escritorio, **Ocultar capas** (junto a **Agregar**) o la tecla **L** esconden el panel lateral y el mapa ocupa todo el ancho. **Mostrar capas**, arriba de la barra de herramientas del mapa, lo vuelve a abrir.
+- El foco pasa al botón que hace lo contrario, y el navegador recuerda la elección (`localStorage`, con respaldo si no está disponible).
+- La lista de atajos (**?**) suma la tecla **L**. En pantallas angostas el panel sigue abriéndose desde el botón **Capas**, como antes.
+
+### Problemas y soluciones
+
+- Sin novedades.
+
+### Verificación
+
+- `typecheck`, `check:colores` y las 26 pruebas de Playwright en verde. La nueva prueba oculta el panel, comprueba que el mapa se ensancha y que el estado se mantiene al recargar, y alterna el panel con L.
+- Captura temporal con el panel oculto.
+
+### Pendientes
+
+- Ninguno.
+
+## 6.32 02/12/2026 — Relevamiento en una capa por tipo de geometría
+
+*EmaZaracho · Decisiones: ADR-0022*
+
+### Objetivo
+
+Cumplir la indicación de la cátedra: cada geometría relevada (punto, línea o polígono) va en su propia capa, y no se puede relevar otra geometría hasta terminar el elemento en curso.
+
+### Trabajo realizado
+
+- `cargar_capas_ign.py` crea `elementos_relevados_punto`, `_linea` y `_poligono` con la geometría tipada, pasa los elementos de la tabla única anterior a la de su tipo y la despublica. Un estilo por capa en `geoserver/estilos/`.
+- `GEOSERVER_CAPAS_EDITABLES` lista las tres capas por defecto (configuración y `.env.example`).
+- **Agregar elemento:** la geometría elige la capa del relevamiento propio. Con un elemento en curso, las otras geometrías y el selector de capa quedan bloqueados, con un aviso, hasta guardarlo o descartarlo.
+- GeOS elige la capa según la geometría y no reemplaza un elemento en curso: avisa en el chat que primero hay que terminarlo.
+
+### Problemas y soluciones
+
+- Las pruebas de Django fallaban al correrlas con la configuración local (con PostGIS y la clave de DeepSeek activos): se corren con `--settings=config.settings.test`.
+
+### Verificación
+
+- El pase de datos se probó dentro de una transacción deshecha: un punto, una línea, un polígono y un multipunto terminaron en 3, 1 y 1 elementos por tabla.
+- `cargar_capas_ign.py --solo-publicar` publicó las tres capas con su estilo y despublicó la anterior (estaba vacía). WFS describe cada `geom` con su tipo.
+- 71 pruebas de Django (una nueva: la geometría elige la capa) y las 25 de Playwright en verde. Dos nuevas: una línea se guarda en su capa, y GeOS no reemplaza un elemento en curso. Además, la prueba de Terminar comprueba el bloqueo.
+
+### Pendientes
+
+- Cada integrante tiene que correr `python scripts/cargar_capas_ign.py --solo-publicar` y actualizar `GEOSERVER_CAPAS_EDITABLES` en su `.env`.
+
 # 7 Riesgos y pendientes
 
 ## 7.1 Riesgos
@@ -1666,7 +1750,7 @@ Tabla: Riesgos identificados
 - Quien tenga el volumen `datos_gis` del servicio `gisdb` (rama anterior) tiene que volver a cargar las capas con el script; ese volumen ya no se usa.
 - Django lee el análisis de la RN 11 desde PostGIS (`apps/administracion/postgis.py`). El cálculo se hace en QGIS con `scripts/analisis_rn11_qgis.py` (ADR-0017).
 - [PENDIENTE] Revisar con el grupo el informe del punto b (`docs/tpi/punto-b/salida/informe-punto-b.pdf`) y el video antes de la entrega.
-- La carga de elementos usa WFS-T sobre `elementos_relevados` en PostGIS, servida por GeoServer (ADR-0016): la capa queda en PostGIS, que era la duda abierta sobre Relevamientos.
+- La carga de elementos usa WFS-T sobre las capas de relevamiento propio en PostGIS (una por geometría, ADR-0022), servida por GeoServer (ADR-0016): la capa queda en PostGIS, que era la duda abierta sobre Relevamientos.
 - El alta también puede habilitarse en capas del IGN con `GEOSERVER_CAPAS_EDITABLES` (ADR-0018; probado con `localidades`). Una carga completa con `cargar_capas_ign.py` recrea esas tablas y borra lo agregado; usar `--solo-publicar`.
 - Quien venga de la versión con `gisdb` tiene que borrar el almacén `sig_ign2011` de GeoServer antes de publicar; si no, el visor queda sin capas (registro 2026-11-29).
 
@@ -1695,7 +1779,7 @@ Este apartado describe los cambios para que el equipo pueda revisarlos y repetir
 La primera carga (13/11/2026) usó el servicio `gisdb` y los scripts `importar_ign.py`, `publicar_ign.py` y `estilos_ign.py`. Al unir las ramas en `develop` (19/11/2026) quedó un solo flujo (ADR-0015):
 
 - **`docker-compose.yml`:** servicio `postgis` (PostgreSQL 17 + PostGIS 3.5, base `sig_ign`, puerto 5433, volumen `datos_postgis`). GeoServer espera a que PostGIS esté disponible. Django no corre en un contenedor: se ejecuta con `python manage.py runserver`.
-- **`scripts/cargar_capas_ign.py`:** descomprime el ZIP, carga los 47 shapefiles con `ogr2ogr` de la imagen oficial de GDAL, crea la capa editable `elementos_relevados`, publica todo en el espacio `ign` (almacén `sig_ign`) y aplica la simbología de `scripts/simbologia_ign.py` (ADR-0014).
+- **`scripts/cargar_capas_ign.py`:** descomprime el ZIP, carga los 47 shapefiles con `ogr2ogr` de la imagen oficial de GDAL, crea las capas editables de relevamiento propio (una por geometría, ADR-0022), publica todo en el espacio `ign` (almacén `sig_ign`) y aplica la simbología de `scripts/simbologia_ign.py` (ADR-0014).
 - **`docs/tpi/catalogo_ign.json`:** inventario de la primera carga (nombres, conteos y SHA-256 del ZIP). Se conserva como referencia.
 - **Documentación de la revisión:** `docs/revision-2026-11-12.md` registra el diagnóstico del proyecto y su actualización posterior a la carga.
 

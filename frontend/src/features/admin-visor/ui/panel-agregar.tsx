@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import type { Geometry } from "ol/geom"
-import { Check, CircleAlert, MapPin, MapPinPlus, Pentagon, Spline, Undo2 } from "lucide-react"
+import { Check, CircleAlert, Lock, MapPin, MapPinPlus, Pentagon, Spline, Undo2 } from "lucide-react"
 import { toast } from "sonner"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -11,7 +11,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import type { TrazoEnCurso } from "../herramientas/use-dibujo"
-import { GRUPO_RELEVAMIENTO } from "../catalogo"
+import { CAPAS_RELEVAMIENTO, GRUPO_RELEVAMIENTO } from "../catalogo"
 import { deshacerAlta, describirCapa, insertarElemento } from "../ogc"
 import type { CampoCapa, CapaWms, EsquemaCapa, TipoGeometria } from "../types"
 import { ConfirmarAlta } from "./confirmar-alta"
@@ -24,6 +24,10 @@ const GEOMETRIAS: { id: TipoGeometria; etiqueta: string; icono: typeof MapPin; a
 ]
 
 const hoy = () => new Date().toISOString().slice(0, 10)
+
+// Tipo de geometría de una capa del relevamiento propio; undefined si es de otra capa.
+const tipoPropio = (capa: string) =>
+  (Object.keys(CAPAS_RELEVAMIENTO) as TipoGeometria[]).find((tipo) => CAPAS_RELEVAMIENTO[tipo] === capa)
 
 function Campo({ campo, valor, error, onCambiar }: {
   campo: CampoCapa
@@ -114,7 +118,9 @@ type Props = {
 }
 
 // Carga de un elemento nuevo en 3 pasos: capa y tipo de geometría → dibujo → atributos.
-// Los campos salen del DescribeFeatureType de la capa; se guarda por WFS-T.
+// Los campos salen del DescribeFeatureType de la capa; se guarda por WFS-T. En el relevamiento
+// propio la geometría elige la capa (una por tipo, ADR-0022), y mientras haya un elemento en curso
+// no se puede cambiar de geometría ni de capa: primero se guarda o se descarta.
 export function PanelAgregar(props: Props) {
   const { capas, capa, onCapa, tipo, onTipo, geometria, trazo, onDescartar, onGuardado, valoresIniciales } = props
   const [esquema, setEsquema] = useState<EsquemaCapa | null>(null)
@@ -157,6 +163,19 @@ export function PanelAgregar(props: Props) {
   const titulo = capaElegida?.titulo ?? capa
   // Las capas del IGN son datos oficiales: se pide confirmación antes de agregarles algo.
   const esOficial = capaElegida ? capaElegida.grupo !== GRUPO_RELEVAMIENTO : false
+  const enCurso = Boolean(geometria || trazo)
+  const propia = Boolean(tipoPropio(capa))
+  const disponible = (id: TipoGeometria) =>
+    propia ? capas.some((c) => c.nombre === CAPAS_RELEVAMIENTO[id]) : !tipoFijo || id === tipoFijo
+  const elegirTipo = (id: TipoGeometria) => {
+    if (propia) onCapa(CAPAS_RELEVAMIENTO[id])
+    onTipo(id)
+  }
+  const elegirCapa = (nombre: string) => {
+    onCapa(nombre)
+    const tipoDeLaCapa = tipoPropio(nombre)
+    if (tipoDeLaCapa) onTipo(tipoDeLaCapa)
+  }
 
   const deshacer = async (id: string, nombre: string) => {
     try {
@@ -225,7 +244,12 @@ export function PanelAgregar(props: Props) {
           {capas.length > 1 && (
             <Field>
               <FieldLabel htmlFor="capa-editable">Capa</FieldLabel>
-              <NativeSelect id="capa-editable" value={capa} onChange={(evento) => onCapa(evento.target.value)}>
+              <NativeSelect
+                id="capa-editable"
+                value={capa}
+                disabled={enCurso}
+                onChange={(evento) => elegirCapa(evento.target.value)}
+              >
                 {capas.map((c) => (
                   <NativeSelectOption key={c.nombre} value={c.nombre}>
                     {c.titulo}
@@ -241,7 +265,7 @@ export function PanelAgregar(props: Props) {
               spacing={0}
               className="w-full"
               value={[tipo]}
-              onValueChange={(valor) => valor[0] && onTipo(valor[0] as TipoGeometria)}
+              onValueChange={(valor) => valor[0] && elegirTipo(valor[0] as TipoGeometria)}
             >
               {GEOMETRIAS.map(({ id, etiqueta: texto, icono: Icono }) => (
                 <ToggleGroupItem
@@ -249,14 +273,25 @@ export function PanelAgregar(props: Props) {
                   value={id}
                   className="flex-1"
                   size="sm"
-                  disabled={Boolean(tipoFijo) && id !== tipoFijo}
+                  disabled={id !== tipo && (enCurso || !disponible(id))}
                 >
                   <Icono /> {texto}
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
-            {tipoFijo && (
-              <p className="text-xs text-muted-foreground">Esta capa solo admite elementos de tipo {GEOMETRIAS.find((g) => g.id === tipoFijo)?.etiqueta.toLowerCase()}.</p>
+            {enCurso ? (
+              <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+                <Lock aria-hidden className="mt-0.5 size-3 shrink-0" />
+                Terminá este elemento (guardalo o descartalo) para relevar otro tipo de geometría.
+              </p>
+            ) : propia ? (
+              <p className="text-xs text-muted-foreground">Cada tipo de geometría se guarda en su propia capa.</p>
+            ) : (
+              tipoFijo && (
+                <p className="text-xs text-muted-foreground">
+                  Esta capa solo admite elementos de tipo {GEOMETRIAS.find((g) => g.id === tipoFijo)?.etiqueta.toLowerCase()}.
+                </p>
+              )
             )}
           </Field>
         </FieldGroup>

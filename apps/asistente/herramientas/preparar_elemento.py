@@ -10,10 +10,15 @@ from .base import NoSePuede, Resultado, definicion
 
 # Vértices mínimos y máximos de cada geometría.
 VERTICES = {"Point": (1, 1), "LineString": (2, 50), "Polygon": (3, 50)}
-# Geometría única que admiten las capas del IGN; elementos_relevados acepta cualquiera.
+# Cada capa editable admite un solo tipo de geometría.
 GEOMETRIA_DE_LA_CAPA = {"POINT": "Point", "LINE": "LineString", "POLYGON": "Polygon"}
-CAPA_PROPIA = "elementos_relevados"
-# Largo máximo de los campos de la tabla elementos_relevados.
+# Relevamiento propio: una capa por tipo de geometría (ADR-0022).
+CAPAS_PROPIAS = {
+    "Point": "elementos_relevados_punto",
+    "LineString": "elementos_relevados_linea",
+    "Polygon": "elementos_relevados_poligono",
+}
+# Largo máximo de los campos de las tablas del relevamiento propio.
 LARGOS = {"nombre": 120, "categoria": 60, "descripcion": 500}
 
 DEFINICION = definicion(
@@ -22,7 +27,11 @@ DEFINICION = definicion(
     "No guarda nada. Sin ubicaciones, la persona dibuja la geometría en el mapa.",
     {
         "nombre": {"type": "string"},
-        "capa": {"type": "string", "description": "Una de las capas donde se puede cargar. Por defecto, la primera."},
+        "capa": {
+            "type": "string",
+            "description": "Una de las capas donde se puede cargar. Por defecto, la del relevamiento propio "
+            "que corresponde a la geometría.",
+        },
         "categoria": {"type": "string"},
         "descripcion": {"type": "string"},
         "geometria": {"type": "string", "enum": list(VERTICES), "description": "Por defecto, la de la capa o Point."},
@@ -77,10 +86,14 @@ def _vertices(ubicaciones, geometria: str) -> list[list[float]]:
     return [_vertice(ubicacion) for ubicacion in ubicaciones]
 
 
-def _capa(pedida: str, pedido: Pedido) -> str:
+def _capa(pedida: str, geometria, pedido: Pedido) -> str:
     editables = capas_editables(pedido)
     if not editables:
         raise NoSePuede("No hay una capa editable publicada.")
+    # En el relevamiento propio, la geometría decide la capa (ADR-0022).
+    propia = CAPAS_PROPIAS.get(geometria or "Point")
+    if (not pedida or pedida in CAPAS_PROPIAS.values()) and propia in editables:
+        return propia
     capa = pedida or editables[0]
     if capa not in editables:
         raise NoSePuede(f"En esa capa no se pueden cargar elementos. Capas habilitadas: {', '.join(editables)}.")
@@ -99,14 +112,14 @@ def _geometria(pedida, capa: str) -> str:
 
 def _que_falta(capa: str, con_ubicacion: bool) -> str:
     pasos = [] if con_ubicacion else ["dibuje la geometría en el mapa"]
-    if capa != CAPA_PROPIA:
+    if capa not in CAPAS_PROPIAS.values():
         pasos.append("complete los campos obligatorios del formulario (por ejemplo, el tipo)")
     pasos.append("revise y apriete Guardar elemento")
     return f"Que la persona {', '.join(pasos)}."
 
 
 def ejecutar(argumentos: dict, pedido: Pedido) -> Resultado:
-    capa = _capa(str(argumentos.get("capa") or "").strip(), pedido)
+    capa = _capa(str(argumentos.get("capa") or "").strip(), argumentos.get("geometria"), pedido)
     geometria = _geometria(argumentos.get("geometria"), capa)
     valores = _valores(argumentos)
     puntos = _vertices(argumentos.get("ubicaciones"), geometria)

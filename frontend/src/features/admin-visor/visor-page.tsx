@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { useTheme } from "next-themes"
-import { Layers } from "lucide-react"
+import { Layers, PanelLeftOpen } from "lucide-react"
 import { AdminLayout } from "@/components/admin/admin-layout"
 import { Button } from "@/components/ui/button"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable"
+import { Kbd } from "@/components/ui/kbd"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useDjangoMessages } from "@/lib/use-django-messages"
 import { cn } from "@/lib/utils"
 import { MarcoAsistente } from "./asistente/asistente-visor"
@@ -35,6 +37,23 @@ import { TablaAtributos } from "./ui/tabla-atributos"
 
 const SIN_CAPAS: never[] = []
 
+// El panel de capas de escritorio recuerda si quedó oculto (solo en este navegador).
+const PANEL_CAPAS = "visor.panel-capas"
+function leerPanelCapas() {
+  try {
+    return localStorage.getItem(PANEL_CAPAS) !== "oculto"
+  } catch {
+    return true
+  }
+}
+function guardarPanelCapas(abierto: boolean) {
+  try {
+    localStorage.setItem(PANEL_CAPAS, abierto ? "abierto" : "oculto")
+  } catch {
+    // Sin almacenamiento, el panel vuelve a abrirse en la próxima visita.
+  }
+}
+
 export function VisorPage({ data }: { data: VisorData }) {
   useDjangoMessages(data.messages)
   const { geoserver } = data
@@ -46,6 +65,24 @@ export function VisorPage({ data }: { data: VisorData }) {
   const [detalleId, setDetalleId] = useState<string | null>(null)
   const [asistenteAbierto, setAsistenteAbierto] = useState(false)
   const [ayudaAbierta, setAyudaAbierta] = useState(false)
+  const [capasAbiertas, setCapasAbiertas] = useState(leerPanelCapas)
+  // Al ocultar o mostrar el panel, el foco pasa al botón que hace lo contrario.
+  const botonMostrarCapas = useRef<HTMLButtonElement>(null)
+  const panelLateral = useRef<HTMLElement>(null)
+  const moverFoco = useRef(false)
+  const alternarCapas = useCallback(() => {
+    moverFoco.current = true
+    setCapasAbiertas((abierto) => {
+      guardarPanelCapas(!abierto)
+      return !abierto
+    })
+  }, [])
+  useEffect(() => {
+    if (!moverFoco.current) return
+    moverFoco.current = false
+    if (capasAbiertas) panelLateral.current?.querySelector<HTMLButtonElement>("[aria-controls=panel-capas]")?.focus()
+    else botonMostrarCapas.current?.focus()
+  }, [capasAbiertas])
 
   const capas = estado.tipo === "listo" ? estado.capas : SIN_CAPAS
   const activas = useCapasActivas(capas)
@@ -111,11 +148,19 @@ export function VisorPage({ data }: { data: VisorData }) {
     catalogo: useCallback(() => setCatalogoAbierto(true), []),
     asistente: useCallback(() => setAsistenteAbierto(true), []),
     ayuda: useCallback(() => setAyudaAbierta(true), []),
+    capas: alternarCapas,
   })
 
   const asistente = useMapaAsistente({
     base: { mapa, capas, activas, medir: medicion.agregar },
-    alta: { herramienta, cambiarHerramienta, setCapaEditable, setTipoGeometria, precargar: dibujo.precargar },
+    alta: {
+      herramienta,
+      cambiarHerramienta,
+      setCapaEditable,
+      setTipoGeometria,
+      precargar: dibujo.precargar,
+      enCurso: Boolean(dibujo.geometria || dibujo.trazo),
+    },
     cerrarChat: () => setAsistenteAbierto(false),
   })
 
@@ -127,8 +172,9 @@ export function VisorPage({ data }: { data: VisorData }) {
     dibujo.descartar()
   }
 
-  const panelCapas = (
+  const panelCapas = (onOcultar?: () => void) => (
     <PanelCapas
+      onOcultar={onOcultar}
       estado={estado}
       activas={activas}
       catalogoAbierto={catalogoAbierto}
@@ -183,9 +229,16 @@ export function VisorPage({ data }: { data: VisorData }) {
       csrf={data.csrf}
     >
       <div className="flex min-h-0 flex-1">
-        <aside aria-label="Capas" className="hidden w-80 shrink-0 flex-col border-r bg-background md:flex">
-          {panelCapas}
-        </aside>
+        {capasAbiertas && (
+          <aside
+            ref={panelLateral}
+            id="panel-capas"
+            aria-label="Capas"
+            className="hidden w-80 shrink-0 flex-col border-r bg-background md:flex"
+          >
+            {panelCapas(alternarCapas)}
+          </aside>
+        )}
         <div className="@container flex min-h-[60dvh] min-w-0 flex-1 flex-col md:min-h-0">
           {/* Mapa y tabla de atributos comparten el alto; la manija entre ambos cambia el reparto.
               El panel del mapa no se desmonta al abrir o cerrar la tabla, así OpenLayers conserva su vista. */}
@@ -215,9 +268,33 @@ export function VisorPage({ data }: { data: VisorData }) {
                       <SheetHeader>
                         <SheetTitle>Capas</SheetTitle>
                       </SheetHeader>
-                      {panelCapas}
+                      {panelCapas()}
                     </SheetContent>
                   </Sheet>
+                  {!capasAbiertas && (
+                    <Tooltip>
+                      <TooltipTrigger
+                        render={
+                          <Button
+                            ref={botonMostrarCapas}
+                            variant="outline"
+                            size="icon"
+                            className="hidden shadow-lg md:inline-flex"
+                            aria-label="Mostrar capas"
+                            aria-keyshortcuts="L"
+                            aria-controls="panel-capas"
+                            aria-expanded={false}
+                            onClick={alternarCapas}
+                          />
+                        }
+                      >
+                        <PanelLeftOpen />
+                      </TooltipTrigger>
+                      <TooltipContent side="right" className="flex items-center gap-2">
+                        Mostrar capas <Kbd>L</Kbd>
+                      </TooltipContent>
+                    </Tooltip>
+                  )}
                   <BarraHerramientas herramienta={herramienta} onCambiar={cambiarHerramienta} />
                   <ControlesZoom mapa={mapa} onInicio={verExtensionInicial} />
                 </div>

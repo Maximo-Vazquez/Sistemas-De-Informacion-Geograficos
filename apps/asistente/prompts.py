@@ -31,5 +31,6 @@ def instrucciones(pedido: Pedido) -> str:
     editables = ", ".join(capas_editables(pedido)) or "ninguna"
     return (
         f"{BASE}\n\nCatálogo de capas (nombre técnico: título):\n{catalogo}\n\nCapas visibles ahora: {visibles}."
-        f"\nCapas donde se puede cargar un elemento (la primera es la habitual): {editables}."
+        f"\nCapas donde se puede cargar un elemento: {editables}. El relevamiento propio tiene una capa por "
+        "geometría (elementos_relevados_punto, _linea y _poligono): usá la que corresponda."
     )

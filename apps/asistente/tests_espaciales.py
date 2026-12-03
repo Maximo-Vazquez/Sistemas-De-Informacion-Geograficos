@@ -10,7 +10,8 @@ from .pedido import Pedido
 from .prompts import instrucciones
 from .selectors_espaciales import Filtro
 
-CAPAS = ["localidades", "edif_educacion", "curso_de_agua_hid", "red_vial", "elementos_relevados"]
+PROPIAS = ["elementos_relevados_punto", "elementos_relevados_linea", "elementos_relevados_poligono"]
+CAPAS = ["localidades", "edif_educacion", "curso_de_agua_hid", "red_vial", *PROPIAS]
 PEDIDO = Pedido("hola", {capa: capa.replace("_", " ") for capa in CAPAS}, [])
 RESISTENCIA = {"nombre": "Resistencia", "provincia": "Chaco", "lon": -58.99, "lat": -27.45}
 PUNTO = '{"type":"Point","coordinates":[-59,-27]}'
@@ -132,7 +133,7 @@ class CrucesYLargoTests(SimpleTestCase):
         self.assertIn("no figura", ejecutar("largo_en_chaco", ruta="RN 40").datos["error"])
 
 
-@override_settings(GEOSERVER_CAPAS_EDITABLES=["elementos_relevados", "localidades"])
+@override_settings(GEOSERVER_CAPAS_EDITABLES=[*PROPIAS, "localidades"])
 class AltaEnCapasDelIgnTests(SimpleTestCase):
     @patch(SELECTORES + "tipo_de_capa", return_value="POINT")
     def test_una_capa_del_ign_fija_su_geometria_y_avisa_lo_que_falta(self, _tipo):
@@ -149,15 +150,31 @@ class AltaEnCapasDelIgnTests(SimpleTestCase):
 
     def test_rechaza_capas_no_habilitadas(self):
         resultado = ejecutar("preparar_elemento", nombre="x", capa="red_vial")
-        self.assertIn("elementos_relevados, localidades", resultado.datos["error"])
+        self.assertIn("elementos_relevados_poligono, localidades", resultado.datos["error"])
 
     def test_las_instrucciones_listan_las_capas_editables(self):
-        self.assertIn("(la primera es la habitual): elementos_relevados, localidades.", instrucciones(PEDIDO))
+        editables = "elementos_relevados_punto, elementos_relevados_linea, elementos_relevados_poligono, localidades."
+        self.assertIn(f"cargar un elemento: {editables}", instrucciones(PEDIDO))
 
 
-@override_settings(GEOSERVER_CAPAS_EDITABLES=["elementos_relevados"])
-@patch(SELECTORES + "tipo_de_capa", return_value="OTRO")
+def tipo_por_nombre(capa):
+    return {"elementos_relevados_linea": "LINE", "elementos_relevados_poligono": "POLYGON"}.get(capa, "POINT")
+
+
+@override_settings(GEOSERVER_CAPAS_EDITABLES=PROPIAS)
+@patch(SELECTORES + "tipo_de_capa", side_effect=tipo_por_nombre)
 class PrepararElementoTests(SimpleTestCase):
+    def test_la_geometria_elige_la_capa_del_relevamiento_propio(self, _tipo):
+        casos = [
+            ({}, "elementos_relevados_punto"),
+            ({"geometria": "LineString"}, "elementos_relevados_linea"),
+            ({"geometria": "Polygon", "capa": "elementos_relevados_punto"}, "elementos_relevados_poligono"),
+        ]
+        for argumentos, capa in casos:
+            with self.subTest(argumentos=argumentos):
+                accion = ejecutar("preparar_elemento", nombre="Obra", **argumentos).acciones[0]
+                self.assertEqual(accion["capa"], capa)
+
     @patch("apps.administracion.services.urllib.request.urlopen")
     @patch("apps.asistente.selectors.buscar_localidades", return_value=[RESISTENCIA])
     def test_prepara_sin_guardar_nada(self, _buscar, geoserver, _tipo):

@@ -7,9 +7,11 @@ oficial de GDAL (ogr2ogr) dentro de la red de Compose, así que no hace falta in
     python scripts/cargar_capas_ign.py --solo-publicar   # publica capas y estilos sin recargar
     python scripts/cargar_capas_ign.py --solo-estilos    # actualiza solo la cartografía publicada
 
-También crea la capa editable `elementos_relevados` (carga de elementos desde el visor) y aplica
-la simbología: las 47 capas del IGN con los SLD que genera `scripts/simbologia_ign.py` (ADR-0014) y
-la capa editable con `geoserver/estilos/visor_elementos_relevados.sld`.
+También crea las capas editables del relevamiento propio, una por tipo de geometría (ADR-0022):
+`elementos_relevados_punto`, `elementos_relevados_linea` y `elementos_relevados_poligono`. Si
+encuentra la capa única anterior (`elementos_relevados`), pasa sus elementos a la capa de su tipo y
+la quita. Aplica la simbología: las 47 capas del IGN con los SLD que genera
+`scripts/simbologia_ign.py` (ADR-0014) y las editables con `geoserver/estilos/visor_<capa>.sld`.
 
 Es idempotente: vuelve a crear cada tabla (-overwrite) y salta las capas ya publicadas.
 """
@@ -43,19 +45,48 @@ GS_USUARIO = os.environ.get("GEOSERVER_ADMIN_USER", "admin")
 GS_CLAVE = os.environ.get("GEOSERVER_ADMIN_PASSWORD", "geoserver")
 ALMACEN = "sig_ign"
 ESTILOS = RAIZ / "geoserver" / "estilos"
-EDITABLE = "elementos_relevados"
-ESTILO_EDITABLE = "visor_elementos_relevados"
-SQL_EDITABLE = f"""
-CREATE TABLE IF NOT EXISTS {EDITABLE} (
+# Relevamiento propio: una capa por tipo de geometría (ADR-0022). Tabla -> (tipo PostGIS, título).
+EDITABLES = {
+    "elementos_relevados_punto": ("Point", "Elementos relevados (puntos)"),
+    "elementos_relevados_linea": ("LineString", "Elementos relevados (líneas)"),
+    "elementos_relevados_poligono": ("Polygon", "Elementos relevados (polígonos)"),
+}
+# Capa única de antes de ADR-0022, con geometría genérica.
+LEGADO = "elementos_relevados"
+
+
+def sql_editables() -> str:
+    tablas = "".join(
+        f"""
+CREATE TABLE IF NOT EXISTS {tabla} (
     gid serial PRIMARY KEY,
     nombre varchar(120) NOT NULL,
     categoria varchar(60),
     descripcion text,
     responsable varchar(120),
     fecha date DEFAULT current_date,
-    geom geometry(Geometry, 4326) NOT NULL
+    geom geometry({tipo}, 4326) NOT NULL
 );
-CREATE INDEX IF NOT EXISTS {EDITABLE}_geom_idx ON {EDITABLE} USING gist (geom);
+CREATE INDEX IF NOT EXISTS {tabla}_geom_idx ON {tabla} USING gist (geom);
+"""
+        for tabla, (tipo, _titulo) in EDITABLES.items()
+    )
+    # Cada parte de un elemento de la capa anterior pasa a la tabla de su tipo; después se borra.
+    pase = "".join(
+        f"""
+        INSERT INTO {tabla} (nombre, categoria, descripcion, responsable, fecha, geom)
+        SELECT nombre, categoria, descripcion, responsable, fecha, parte.geom
+        FROM {LEGADO}, ST_Dump({LEGADO}.geom) AS parte
+        WHERE GeometryType(parte.geom) = '{tipo.upper()}';"""
+        for tabla, (tipo, _titulo) in EDITABLES.items()
+    )
+    return f"""{tablas}
+DO $$
+BEGIN
+    IF to_regclass('public.{LEGADO}') IS NOT NULL THEN{pase}
+        DROP TABLE {LEGADO};
+    END IF;
+END $$;
 """
 
 
@@ -109,12 +140,22 @@ def cargar(capas: list[Path]):
         )
 
 
-def crear_editable():
+def crear_editables():
     subprocess.run(
         ["docker", "compose", "exec", "-T", "postgis", "psql", "-U", USUARIO, "-d", DB, "-v", "ON_ERROR_STOP=1"],
-        cwd=RAIZ, input=SQL_EDITABLE, text=True, check=True, capture_output=True,
+        cwd=RAIZ, input=sql_editables(), text=True, check=True, capture_output=True,
     )
-    print(f"Capa editable {EDITABLE} lista.")
+    print(f"Capas editables listas: {', '.join(EDITABLES)}.")
+
+
+def quitar_legado():
+    """Despublica la capa única anterior a ADR-0022 y su estilo, si siguen en GeoServer."""
+    ruta = f"workspaces/{ESPACIO}/datastores/{ALMACEN}/featuretypes/{LEGADO}"
+    if geoserver("GET", ruta) == 200:
+        print(f"Despublicada {ESPACIO}:{LEGADO} ({geoserver('DELETE', f'{ruta}?recurse=true')})")
+    estilo = f"workspaces/{ESPACIO}/styles/visor_{LEGADO}"
+    if geoserver("GET", f"{estilo}.json") == 200:
+        geoserver("DELETE", f"{estilo}?purge=true")
 
 
 def geoserver(metodo: str, ruta: str, cuerpo: dict | bytes | None = None, tipo: str = "application/json") -> int:
@@ -155,13 +196,13 @@ def publicar(capas: list[tuple[str, str]]):
 
 
 def estilos() -> list[tuple[str, str, bytes]]:
-    """(capa, estilo, SLD): las capas del IGN desde simbologia_ign.py y la editable desde su archivo."""
+    """(capa, estilo, SLD): las capas del IGN desde simbologia_ign.py y las editables desde sus archivos."""
     generados = [
         (capa, f"ign_{capa}", generar_sld(f"ign_{capa}", estilo).encode())
         for capa, estilo in SIMBOLOGIA_IGN.items()
     ]
-    editable = (ESTILOS / f"{ESTILO_EDITABLE}.sld").read_bytes()
-    return [*generados, (EDITABLE, ESTILO_EDITABLE, editable)]
+    editables = [(tabla, f"visor_{tabla}", (ESTILOS / f"visor_{tabla}.sld").read_bytes()) for tabla in EDITABLES]
+    return [*generados, *editables]
 
 
 def publicar_estilo(capa, estilo, contenido):
@@ -201,11 +242,12 @@ def main():
     shapefiles = sorted(CARPETA.glob("*.shp"))
     if not args.solo_publicar:
         cargar(shapefiles)
-    crear_editable()
+    crear_editables()
     capas = [(nombre_tabla(shp), shp.stem.replace("_", " ")) for shp in shapefiles]
-    publicar([*capas, (EDITABLE, "Elementos relevados")])
+    publicar([*capas, *((tabla, titulo) for tabla, (_tipo, titulo) in EDITABLES.items())])
+    quitar_legado()
     publicar_estilos()
-    print(f"Listo: {len(capas)} capas del IGN y {EDITABLE} en {ESPACIO}.")
+    print(f"Listo: {len(capas)} capas del IGN y {len(EDITABLES)} editables en {ESPACIO}.")
 
 
 if __name__ == "__main__":

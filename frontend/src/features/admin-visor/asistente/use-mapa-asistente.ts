@@ -25,6 +25,8 @@ type Alta = {
   setCapaEditable: (capa: string) => void
   setTipoGeometria: (tipo: TipoGeometria) => void
   precargar: (geometria: Geometry) => void
+  // Hay un elemento dibujado o a medio trazar que todavía no se guardó ni se descartó.
+  enCurso: boolean
 }
 
 // Lo que el asistente puede hacer sobre el visor: resaltar análisis en su propia capa y dejar un
@@ -66,6 +68,10 @@ export function useMapaAsistente({
   }, [fuente])
 
   const preparar = ({ capa, geometria, puntos, valores }: Propuesta) => {
+    // Un elemento por vez: el que está en curso se termina antes de relevar otro (ADR-0022).
+    if (alta.enCurso) {
+      return `No se preparó «${valores.nombre}»: hay un elemento sin terminar en Agregar elemento. Guardalo o descartalo primero.`
+    }
     alta.cambiarHerramienta("agregar")
     alta.setCapaEditable(capa)
     alta.setTipoGeometria(geometria)
@@ -84,6 +90,7 @@ export function useMapaAsistente({
         : "Dibujá el elemento en el mapa, revisá los datos y guardalo.",
       { position: "top-center" },
     )
+    return `Elemento preparado: ${valores.nombre}. Falta guardarlo.`
   }
 
   const contexto: ContextoMapa = { ...base, dibujar, limpiarDibujos, preparar }

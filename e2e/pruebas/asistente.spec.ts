@@ -30,7 +30,7 @@ const PROPUESTA: [string, object][] = [
     "accion",
     {
       tipo: "alta",
-      capa: "elementos_relevados",
+      capa: "elementos_relevados_punto",
       geometria: "Point",
       puntos: [[-58.99, -27.45]],
       valores: { nombre: "Obra propuesta", categoria: "Obra vial" },
@@ -175,5 +175,22 @@ data: ${JSON.stringify(datos)}
     await page.getByRole("button", { name: "Navegar" }).click()
     await page.getByRole("button", { name: "Agregar elemento" }).click()
     await expect(formulario.getByText("Dibujá el elemento en el mapa para cargar sus datos.")).toBeVisible()
+  })
+
+  test("no reemplaza un elemento que se está relevando", async ({ page }) => {
+    const { panel } = await simularAsistente(page, PROPUESTA)
+    await panel.getByRole("button", { name: "Cerrar" }).click()
+    await page.keyboard.press("a")
+    const formulario = page.getByRole("region", { name: "Agregar elemento" })
+    const mapa = page.getByRole("region", { name: "Mapa" })
+    const caja = (await mapa.boundingBox())!
+    await mapa.click({ position: { x: caja.width * 0.3, y: caja.height * 0.5 } })
+    await formulario.getByRole("textbox", { name: "Nombre" }).fill("Mi punto")
+
+    await page.getByRole("button", { name: "GeOS", exact: true }).click()
+    await panel.getByRole("textbox", { name: "Mensaje para GeOS" }).fill("Cargá una obra en Resistencia")
+    await page.keyboard.press("Enter")
+    await expect(panel.getByText(/No se preparó «Obra propuesta»: hay un elemento sin terminar/)).toBeVisible()
+    await expect(formulario.getByRole("textbox", { name: "Nombre" })).toHaveValue("Mi punto")
   })
 })

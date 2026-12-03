@@ -15,7 +15,8 @@ export type ContextoMapa = {
   // Resalta los resultados de un análisis; devuelve su extensión, o null si no había geometrías.
   dibujar: (trazos: Trazo[]) => Extent | null
   limpiarDibujos: () => void
-  preparar: (propuesta: Propuesta) => void
+  // Devuelve lo que pasó: si hay un elemento sin terminar, no lo reemplaza.
+  preparar: (propuesta: Propuesta) => string
 }
 
 type AccionCapas = Extract<AccionMapa, { tipo: "capas" }>
@@ -54,8 +55,7 @@ export function aplicarAccion(accion: AccionMapa, contexto: ContextoMapa): strin
     return accion.etiqueta
   }
   if (accion.tipo === "alta") {
-    contexto.preparar(accion)
-    return `Elemento preparado: ${accion.valores.nombre}. Falta guardarlo.`
+    return contexto.preparar(accion)
   }
   cambiarCapas(accion, contexto)
   const titulos = (nombres: string[]) =>

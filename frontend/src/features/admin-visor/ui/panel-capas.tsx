@@ -2,11 +2,12 @@ import { useState } from "react"
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core"
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers"
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable"
-import { Layers, Plus } from "lucide-react"
+import { Layers, PanelLeftClose, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Kbd } from "@/components/ui/kbd"
 import { Spinner } from "@/components/ui/spinner"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TEMAS, type Tema } from "../catalogo"
 import type { useCapasActivas } from "../mapa/use-capas-activas"
 import type { CapaWms } from "../types"
@@ -25,6 +26,8 @@ type Props = {
   // Al elegir un tema rápido (el visor encuadra su extensión, si la tiene).
   onTema: (tema: Tema) => void
   onAyuda: () => void
+  // Solo en el panel lateral de escritorio: lo esconde para dejar el mapa entero.
+  onOcultar?: () => void
 }
 
 function SinCapas({ error, consolaUrl }: { error: boolean; consolaUrl: string }) {
@@ -56,7 +59,8 @@ function SinCapas({ error, consolaUrl }: { error: boolean; consolaUrl: string })
 }
 
 // Solo las capas que están en el mapa (con su leyenda), temas rápidos y un catálogo para sumar más.
-export function PanelCapas({ estado, activas, catalogoAbierto, onCatalogo, wmsUrl, consolaUrl, onTema, onAyuda }: Props) {
+export function PanelCapas(props: Props) {
+  const { estado, activas, catalogoAbierto, onCatalogo, wmsUrl, consolaUrl, onTema, onAyuda, onOcultar } = props
   const [temaActivo, setTemaActivo] = useState<string | null>(null)
   const sensores = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -98,9 +102,33 @@ export function PanelCapas({ estado, activas, catalogoAbierto, onCatalogo, wmsUr
           <h2 className="text-sm font-medium">
             Capas en el mapa <span className="text-muted-foreground tabular-nums">({activas.activas.length})</span>
           </h2>
-          <Button size="sm" onClick={() => onCatalogo(true)}>
-            <Plus data-icon="inline-start" /> Agregar
-          </Button>
+          <div className="flex items-center gap-1">
+            <Button size="sm" onClick={() => onCatalogo(true)}>
+              <Plus data-icon="inline-start" /> Agregar
+            </Button>
+            {onOcultar && (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="Ocultar capas"
+                      aria-keyshortcuts="L"
+                      aria-controls="panel-capas"
+                      aria-expanded
+                      onClick={onOcultar}
+                    />
+                  }
+                >
+                  <PanelLeftClose />
+                </TooltipTrigger>
+                <TooltipContent className="flex items-center gap-2">
+                  Ocultar capas <Kbd>L</Kbd>
+                </TooltipContent>
+              </Tooltip>
+            )}
+          </div>
         </div>
         <div className="flex flex-col gap-1.5">
           <span className="text-xs text-muted-foreground">Temas rápidos</span>
