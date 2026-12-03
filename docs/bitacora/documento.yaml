@@ -30,7 +30,7 @@ encabezado:
   - Bitácora técnica
 
 # SemVer: major al cerrar una entrega, minor por contenido nuevo, patch por correcciones.
-version: 0.24.1
+version: 0.24.2
 versiones:
   - version: 0.1.0
     fecha: 2026-10-22
@@ -185,3 +185,7 @@ versiones:
     fecha: 2026-12-03
     cambios:
       - Acceso al buscador con texto visible y ubicación propia sobre el mapa
+  - version: 0.24.2
+    fecha: 2026-12-03
+    cambios:
+      - El resultado del buscador queda marcado en el mapa al cerrar su detalle

@@ -17,13 +17,14 @@
 | **Proyecto** | Visor SIG Chaco |
 | **Lugar de realización** | Universidad Tecnológica Nacional – Facultad Regional Resistencia<br>French 414, Resistencia, Chaco, Argentina. |
 | **Nombre del documento** | Bitácora técnica – Visor SIG Chaco |
-| **Versión/Edición** | 0.24.1 |
+| **Versión/Edición** | 0.24.2 |
 | **Fecha de versión** | 03/12/2026 |
 
 ## Control de versiones
 
 | Versión | Fecha | Cambios |
 |---|---|---|
+| 0.24.2 | 03/12/2026 | El resultado del buscador queda marcado en el mapa al cerrar su detalle |
 | 0.24.1 | 03/12/2026 | Acceso al buscador con texto visible y ubicación propia sobre el mapa |
 | 0.24.0 | 03/12/2026 | Buscador de atributos en las capas activas con ubicación y detalle del resultado (ADR-0023) |
 | 0.23.0 | 02/12/2026 | Panel de capas plegable para ver solo el mapa (botón y tecla L) |
@@ -1798,6 +1799,29 @@ Encontrar y ubicar elementos de las capas activas mediante sus atributos.
 ### Pendientes
 
 - Evaluar búsquedas por equivalencia de acentos. Actualmente se ignora la diferencia entre mayúsculas y minúsculas.
+
+## 6.35 03/12/2026 — Marca persistente del resultado del buscador
+
+*Asistencia técnica del proyecto*
+
+### Objetivo
+
+Mantener visible en el mapa el elemento elegido en el buscador después de cerrar su panel de detalle.
+
+### Trabajo realizado
+
+- En `visor-page.tsx`, la marca del resultado y el panel de detalle tienen estados separados. Cerrar el panel ya no borra la marca.
+- La marca se quita al hacer otra consulta, al cambiar de herramienta o con Esc. Si el panel está abierto, Esc solo lo cierra.
+- El resultado se dibuja con halo, como un elemento seleccionado.
+- Se verificaron TypeScript, compilación y control de colores.
+
+### Problemas y soluciones
+
+- La marca dependía del estado que abría el panel: al cerrarlo, el mapa quedaba sin el elemento encontrado.
+
+### Pendientes
+
+- Probar el comportamiento en el navegador y en las pruebas e2e del visor.
 
 # 7 Riesgos y pendientes
 

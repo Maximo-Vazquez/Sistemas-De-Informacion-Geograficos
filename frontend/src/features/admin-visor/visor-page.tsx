@@ -65,7 +65,14 @@ export function VisorPage({ data }: { data: VisorData }) {
   const [tipoGeometria, setTipoGeometria] = useState<TipoGeometria>("Point")
   const [catalogoAbierto, setCatalogoAbierto] = useState(false)
   const [detalleId, setDetalleId] = useState<string | null>(null)
+  // Resultado del buscador: queda marcado en el mapa aunque se cierre su panel de detalle.
   const [encontrado, setEncontrado] = useState<ElementoConCapa | null>(null)
+  const [detalleEncontrado, setDetalleEncontrado] = useState(false)
+  // Se actualiza después de dibujar: Esc con el panel abierto solo lo cierra y la marca sigue.
+  const detalleEncontradoAbierto = useRef(false)
+  useEffect(() => {
+    detalleEncontradoAbierto.current = detalleEncontrado
+  }, [detalleEncontrado])
   const [asistenteAbierto, setAsistenteAbierto] = useState(false)
   const [ayudaAbierta, setAyudaAbierta] = useState(false)
   const [capasAbiertas, setCapasAbiertas] = useState(leerPanelCapas)
@@ -118,10 +125,17 @@ export function VisorPage({ data }: { data: VisorData }) {
   const fuenteBusqueda = useCapaVectorial(mapa, estiloResaltado, 10_003)
   useEffect(() => {
     fuenteBusqueda?.clear()
-    if (encontrado && activas.activas.includes(encontrado.capa)) fuenteBusqueda?.addFeature(encontrado.feature)
+    if (!encontrado || !activas.activas.includes(encontrado.capa)) return
+    // Con halo, como un elemento seleccionado, para distinguirlo de las capas.
+    encontrado.feature.set("seleccionado", true)
+    fuenteBusqueda?.addFeature(encontrado.feature)
   }, [encontrado, fuenteBusqueda, activas.activas])
   const estadoMapa = useEstadoMapa(mapa)
   const consulta = useConsulta(mapa, herramienta, activas.visibles, geoserver, fuenteResaltado)
+  // Una consulta nueva reemplaza la marca del buscador.
+  useEffect(() => {
+    if (consulta.consulta) setEncontrado(null)
+  }, [consulta.consulta])
   const medicion = useMedicion(mapa, herramienta === "medir", fuenteMedicion)
   const dibujo = useDibujo(mapa, herramienta === "agregar", tipoGeometria, fuenteDibujo)
 
@@ -147,6 +161,8 @@ export function VisorPage({ data }: { data: VisorData }) {
       // Los resultados quedan al volver a Navegar; con otra herramienta se limpian.
       if (siguiente !== "navegar") limpiarConsulta()
       setHerramienta(siguiente)
+      // Cambiar de herramienta o Esc quitan la marca del buscador (salvo que Esc cierre su panel).
+      if (!detalleEncontradoAbierto.current) setEncontrado(null)
     },
     [limpiarConsulta],
   )
@@ -272,6 +288,7 @@ export function VisorPage({ data }: { data: VisorData }) {
                       consulta.limpiar()
                       if (activas.ocultas.has(elemento.capa)) activas.alternarVisible(elemento.capa)
                       setEncontrado(elemento)
+                      setDetalleEncontrado(true)
                       const geometria = elemento.feature.getGeometry()
                       if (geometria && geometria.getExtent().every(Number.isFinite)) {
                         mapa?.getView().fit(geometria.getExtent(), { padding: [64, 64, 64, 64], maxZoom: 16, duration: duracion(400) })
@@ -360,7 +377,10 @@ export function VisorPage({ data }: { data: VisorData }) {
         )}
       <Atajos abierto={ayudaAbierta} onAbierto={setAyudaAbierta} />
       <DetalleElemento elemento={elementos.find((elemento) => elemento.id === detalleId) ?? null} onCerrar={() => setDetalleId(null)} />
-      <DetalleElemento elemento={encontrado && activas.activas.includes(encontrado.capa) ? encontrado : null} onCerrar={() => setEncontrado(null)} />
+      <DetalleElemento
+        elemento={encontrado && detalleEncontrado && activas.activas.includes(encontrado.capa) ? encontrado : null}
+        onCerrar={() => setDetalleEncontrado(false)}
+      />
     </AdminLayout>
   )
 }
