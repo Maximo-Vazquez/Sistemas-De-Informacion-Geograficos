@@ -2,6 +2,7 @@ import type OlMap from "ol/Map"
 import type { Extent } from "ol/extent"
 import { fromLonLat } from "ol/proj"
 import { formatearDistancia } from "../herramientas/use-medicion"
+import { duracion } from "../mapa/movimiento"
 import type { useCapasActivas } from "../mapa/use-capas-activas"
 import type { CapaWms } from "../types"
 import type { AccionMapa, Propuesta, Punto, Trazo } from "./types"
@@ -34,13 +35,13 @@ export function encuadrar(mapa: OlMap | null, extension: Extent) {
   // Márgenes proporcionales al mapa, que se achica con el chat abierto; a la izquierda van las herramientas.
   const lateral = Math.min(60, ancho * 0.1)
   const vertical = Math.min(60, alto * 0.1)
-  mapa?.getView().fit(extension, { padding: [vertical, lateral, vertical, Math.max(lateral, 64)], maxZoom: 13, duration: 600 })
+  mapa?.getView().fit(extension, { padding: [vertical, lateral, vertical, Math.max(lateral, 64)], maxZoom: 13, duration: duracion(600) })
 }
 
 // Aplica sobre el mapa lo que pidió el asistente y devuelve la frase que lo describe en el chat.
 export function aplicarAccion(accion: AccionMapa, contexto: ContextoMapa): string {
   if (accion.tipo === "centrar") {
-    contexto.mapa?.getView().animate({ center: fromLonLat([accion.lon, accion.lat]), zoom: accion.zoom, duration: 600 })
+    contexto.mapa?.getView().animate({ center: fromLonLat([accion.lon, accion.lat]), zoom: accion.zoom, duration: duracion(600) })
     return `Mapa centrado en ${accion.etiqueta}`
   }
   if (accion.tipo === "medicion") {

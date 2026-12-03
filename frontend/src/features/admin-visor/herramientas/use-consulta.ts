@@ -7,6 +7,7 @@ import { containsExtent } from "ol/extent"
 import { Point } from "ol/geom"
 import { DragBox, DragPan } from "ol/interaction"
 import type VectorSource from "ol/source/Vector"
+import { duracion } from "../mapa/movimiento"
 import { consultarPunto, consultarRectangulo } from "../ogc"
 import type { CapaWms, Consulta, GeoServerConfig, GrupoResultados, Herramienta } from "../types"
 
@@ -110,7 +111,7 @@ export function useConsulta(
       if (!mapa || !vista || !extension) return
       const visible = vista.calculateExtent(mapa.getSize())
       if (containsExtent(visible, extension)) return
-      vista.fit(extension, { padding: [120, 120, 120, 120], maxZoom: vista.getZoom(), duration: 400 })
+      vista.fit(extension, { padding: [120, 120, 120, 120], maxZoom: vista.getZoom(), duration: duracion(400) })
     },
     [fuente, mapa, marcarSeleccion],
   )

@@ -13,6 +13,7 @@ import { useMapaAsistente } from "./asistente/use-mapa-asistente"
 import { CAPAS_INICIALES } from "./catalogo"
 import { useConsulta } from "./herramientas/use-consulta"
 import { useDibujo } from "./herramientas/use-dibujo"
+import { useAtajos } from "./herramientas/use-atajos"
 import { useMedicion } from "./herramientas/use-medicion"
 import { estiloDibujo, estiloMedicion, estiloResaltado } from "./mapa/estilos"
 import { useCapasActivas } from "./mapa/use-capas-activas"
@@ -21,7 +22,8 @@ import { useGlobo } from "./mapa/use-globo"
 import { useCapasWms, useCapaVectorial, useMapa } from "./mapa/use-mapa"
 import { leerCapas } from "./ogc"
 import type { Herramienta, TipoGeometria, VisorData } from "./types"
-import { BarraHerramientas, TECLAS } from "./ui/barra-herramientas"
+import { Atajos } from "./ui/atajos"
+import { BarraHerramientas } from "./ui/barra-herramientas"
 import { BarraEstado, ControlesZoom } from "./ui/controles-mapa"
 import { DetalleElemento } from "./ui/detalle-elemento"
 import { EstadoConsulta } from "./ui/estado-consulta"
@@ -33,10 +35,6 @@ import { TablaAtributos } from "./ui/tabla-atributos"
 
 const SIN_CAPAS: never[] = []
 
-function esCampoDeTexto(destino: EventTarget | null) {
-  return destino instanceof HTMLElement && (destino.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(destino.tagName))
-}
-
 export function VisorPage({ data }: { data: VisorData }) {
   useDjangoMessages(data.messages)
   const { geoserver } = data
@@ -47,6 +45,7 @@ export function VisorPage({ data }: { data: VisorData }) {
   const [catalogoAbierto, setCatalogoAbierto] = useState(false)
   const [detalleId, setDetalleId] = useState<string | null>(null)
   const [asistenteAbierto, setAsistenteAbierto] = useState(false)
+  const [ayudaAbierta, setAyudaAbierta] = useState(false)
 
   const capas = estado.tipo === "listo" ? estado.capas : SIN_CAPAS
   const activas = useCapasActivas(capas)
@@ -71,7 +70,7 @@ export function VisorPage({ data }: { data: VisorData }) {
   }, [capas, reemplazar])
 
   // Mapa, capas y herramientas: cada una vive en su hook y comparte solo el mapa.
-  const { contenedor, mapa, verExtensionInicial } = useMapa(data.extension)
+  const { contenedor, mapa, verExtensionInicial, encuadrar } = useMapa(data.extension)
   const refrescarCapa = useCapasWms(mapa, geoserver.wmsUrl, capas, activas.activas, activas.ocultas, activas.opacidades)
   const fuenteResaltado = useCapaVectorial(mapa, estiloResaltado, 10_000)
   const fuenteMedicion = useCapaVectorial(mapa, estiloMedicion, 10_001)
@@ -107,20 +106,12 @@ export function VisorPage({ data }: { data: VisorData }) {
     [limpiarConsulta],
   )
 
-  useEffect(() => {
-    const alTeclear = (evento: KeyboardEvent) => {
-      if (evento.ctrlKey || evento.metaKey || evento.altKey || esCampoDeTexto(evento.target)) return
-      if (evento.key === "Escape") return cambiarHerramienta("navegar")
-      if (evento.key.toLowerCase() === "c") {
-        evento.preventDefault()
-        return setCatalogoAbierto(true)
-      }
-      const elegida = TECLAS[evento.key.toLowerCase()]
-      if (elegida) cambiarHerramienta(elegida)
-    }
-    window.addEventListener("keydown", alTeclear)
-    return () => window.removeEventListener("keydown", alTeclear)
-  }, [cambiarHerramienta])
+  useAtajos({
+    herramienta: cambiarHerramienta,
+    catalogo: useCallback(() => setCatalogoAbierto(true), []),
+    asistente: useCallback(() => setAsistenteAbierto(true), []),
+    ayuda: useCallback(() => setAyudaAbierta(true), []),
+  })
 
   const asistente = useMapaAsistente({
     base: { mapa, capas, activas, medir: medicion.agregar },
@@ -144,6 +135,8 @@ export function VisorPage({ data }: { data: VisorData }) {
       onCatalogo={setCatalogoAbierto}
       wmsUrl={geoserver.wmsUrl}
       consolaUrl={`${geoserver.url}/web/`}
+      onTema={(tema) => tema.extension && encuadrar(tema.extension)}
+      onAyuda={() => setAyudaAbierta(true)}
     />
   )
 
@@ -159,10 +152,13 @@ export function VisorPage({ data }: { data: VisorData }) {
         tipo={tipoGeometria}
         onTipo={setTipoGeometria}
         geometria={dibujo.geometria}
+        trazo={dibujo.trazo}
         onDescartar={dibujo.descartar}
         onGuardado={alGuardar}
         wfsUrl={geoserver.wfsUrl}
         transaccionUrl={data.transaccionUrl}
+        deshacerUrl={data.deshacerUrl}
+        onDeshecho={refrescarCapa}
         csrf={data.csrf}
         valoresIniciales={asistente.valoresIniciales}
       />
@@ -265,6 +261,7 @@ export function VisorPage({ data }: { data: VisorData }) {
           />,
           globo,
         )}
+      <Atajos abierto={ayudaAbierta} onAbierto={setAyudaAbierta} />
       <DetalleElemento elemento={elementos.find((elemento) => elemento.id === detalleId) ?? null} onCerrar={() => setDetalleId(null)} />
     </AdminLayout>
   )

@@ -66,10 +66,11 @@ def trama(forma, color, paso=8):
     return f"<PolygonSymbolizer><Fill>{grafico}</Fill></PolygonSymbolizer>"
 
 
-def punto(forma, relleno, tamano=7):
+def punto(forma, relleno, tamano=7, borde=1):
+    """`borde` es el contorno blanco: más grueso en símbolos oscuros para que se lean en el modo oscuro."""
     marca = (
         f"<Mark><WellKnownName>{forma}</WellKnownName><Fill>{_css('fill', relleno)}</Fill>"
-        f"<Stroke>{_css('stroke', BORDE_PUNTO)}{_css('stroke-width', 1)}</Stroke></Mark>"
+        f"<Stroke>{_css('stroke', BORDE_PUNTO)}{_css('stroke-width', borde)}</Stroke></Mark>"
     )
     return f"<PointSymbolizer><Graphic>{marca}<Size>{tamano}</Size></Graphic></PointSymbolizer>"
 
@@ -151,8 +152,12 @@ def _simple(titulo, simbolos):
 
 SIMPLES = {
     # Límites y localidades
-    "pais_lim": _simple("País", poligono("#ffffff", "#5d465f", 0, 1.8)),
-    "provincias": _simple("Provincias", poligono("#ffffff", "#827587", 0, 1.2) + texto("provincia", 12, negrita=True)),
+    # Límites con un halo blanco debajo: se leen sobre el fondo claro y sobre el oscuro.
+    "pais_lim": _simple("País", linea("#ffffff", 3.4) + poligono("#ffffff", "#5d465f", 0, 1.8)),
+    "provincias": _simple(
+        "Provincias",
+        linea("#ffffff", 2.8) + poligono("#ffffff", "#827587", 0, 1.2) + texto("provincia", 12, negrita=True),
+    ),
     "ejido": _simple("Ejidos urbanos", poligono("#edbd90", "#ae704c", 0.43)),
     # Transporte
     "red_ferroviaria": _simple("Red ferroviaria", ferrocarril()),

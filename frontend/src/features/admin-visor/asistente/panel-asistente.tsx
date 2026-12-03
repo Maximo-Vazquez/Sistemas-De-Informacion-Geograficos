@@ -37,7 +37,8 @@ function Encabezado({ ampliado, onAmpliar, onCerrar }: { ampliado: boolean; onAm
 // Panel acoplado al mapa: a la derecha si hay ancho y abajo si no. El mapa se achica en lugar de
 // quedar tapado, así se ve lo que el asistente dibuja. No es modal y Esc lo cierra.
 export function PanelAsistente(props: Props) {
-  const { mensajes, estado, enviar, detener, reiniciar, disponible, listo, hayDibujos, onQuitarResaltado, onCerrar } = props
+  const { mensajes, estado, enviar, detener, reintentar, reiniciar, disponible, listo, hayDibujos, onQuitarResaltado, onCerrar } =
+    props
   const [ampliado, setAmpliado] = useState(false)
   const alTeclear = (evento: KeyboardEvent) => {
     if (evento.key !== "Escape") return
@@ -57,7 +58,7 @@ export function PanelAsistente(props: Props) {
       {disponible ? (
         <>
           <div className="min-h-0 flex-1">
-            <Conversacion mensajes={mensajes} estado={estado} onSugerencia={enviar} />
+            <Conversacion mensajes={mensajes} estado={estado} onSugerencia={enviar} onReintentar={reintentar} />
           </div>
           <footer className="flex flex-col gap-1.5 border-t p-3">
             {(mensajes.length > 0 || hayDibujos) && (

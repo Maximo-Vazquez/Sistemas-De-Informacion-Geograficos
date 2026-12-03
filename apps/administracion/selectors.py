@@ -114,4 +114,5 @@ def datos_visor(request):
         "extension": EXTENSION_CHACO,
         "capasEditables": settings.GEOSERVER_CAPAS_EDITABLES,
         "transaccionUrl": reverse("administracion:visor_transaccion"),
+        "deshacerUrl": reverse("administracion:visor_deshacer"),
     }

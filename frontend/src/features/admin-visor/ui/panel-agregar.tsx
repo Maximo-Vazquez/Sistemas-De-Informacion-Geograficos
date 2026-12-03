@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import type { Geometry } from "ol/geom"
-import { CircleAlert, MapPin, MapPinPlus, Pentagon, Spline } from "lucide-react"
+import { Check, CircleAlert, MapPin, MapPinPlus, Pentagon, Spline, Undo2 } from "lucide-react"
 import { toast } from "sonner"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -10,14 +10,17 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { describirCapa, insertarElemento } from "../ogc"
+import type { TrazoEnCurso } from "../herramientas/use-dibujo"
+import { GRUPO_RELEVAMIENTO } from "../catalogo"
+import { deshacerAlta, describirCapa, insertarElemento } from "../ogc"
 import type { CampoCapa, CapaWms, EsquemaCapa, TipoGeometria } from "../types"
+import { ConfirmarAlta } from "./confirmar-alta"
 import { PanelFlotante } from "./panel-flotante"
 
 const GEOMETRIAS: { id: TipoGeometria; etiqueta: string; icono: typeof MapPin; ayuda: string }[] = [
   { id: "Point", etiqueta: "Punto", icono: MapPin, ayuda: "Hacé clic donde va el punto." },
-  { id: "LineString", etiqueta: "Línea", icono: Spline, ayuda: "Clic en cada vértice, doble clic para terminar." },
-  { id: "Polygon", etiqueta: "Polígono", icono: Pentagon, ayuda: "Clic en cada vértice, doble clic para cerrar." },
+  { id: "LineString", etiqueta: "Línea", icono: Spline, ayuda: "Clic en cada vértice. Terminá con el botón, Enter o doble clic." },
+  { id: "Polygon", etiqueta: "Polígono", icono: Pentagon, ayuda: "Clic en cada vértice. Cerrá con el botón, Enter o doble clic." },
 ]
 
 const hoy = () => new Date().toISOString().slice(0, 10)
@@ -68,6 +71,27 @@ function Campo({ campo, valor, error, onCambiar }: {
   )
 }
 
+// Mientras se marca una línea o un polígono: cuántos puntos van y cómo terminarlo o deshacer el último.
+function ControlesDeTrazo({ trazo }: { trazo: TrazoEnCurso }) {
+  const alcanza = trazo.vertices >= trazo.minimo
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border bg-muted/40 p-3">
+      <p className="text-sm" aria-live="polite">
+        {trazo.vertices} {trazo.vertices === 1 ? "punto marcado" : "puntos marcados"}
+        {!alcanza && <span className="text-muted-foreground"> · faltan {trazo.minimo - trazo.vertices} para poder terminar</span>}
+      </p>
+      <div className="flex gap-2">
+        <Button type="button" variant="outline" size="sm" className="flex-1" onClick={trazo.quitarUltimo}>
+          <Undo2 /> Quitar último punto
+        </Button>
+        <Button type="button" size="sm" className="flex-1" disabled={!alcanza} onClick={trazo.terminar}>
+          <Check /> Terminar
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 type Props = {
   capas: CapaWms[]
   capa: string
@@ -75,8 +99,13 @@ type Props = {
   tipo: TipoGeometria
   onTipo: (tipo: TipoGeometria) => void
   geometria: Geometry | null
+  // Línea o polígono a medio marcar; null si no hay trazo en curso.
+  trazo: TrazoEnCurso | null
   onDescartar: () => void
   onGuardado: (capa: string) => void
+  // Después de deshacer un alta: la capa se vuelve a dibujar sin el elemento.
+  onDeshecho: (capa: string) => void
+  deshacerUrl: string
   wfsUrl: string
   transaccionUrl: string
   csrf: string
@@ -87,12 +116,13 @@ type Props = {
 // Carga de un elemento nuevo en 3 pasos: capa y tipo de geometría → dibujo → atributos.
 // Los campos salen del DescribeFeatureType de la capa; se guarda por WFS-T.
 export function PanelAgregar(props: Props) {
-  const { capas, capa, onCapa, tipo, onTipo, geometria, onDescartar, onGuardado, valoresIniciales } = props
+  const { capas, capa, onCapa, tipo, onTipo, geometria, trazo, onDescartar, onGuardado, valoresIniciales } = props
   const [esquema, setEsquema] = useState<EsquemaCapa | null>(null)
   const [errorEsquema, setErrorEsquema] = useState<string | null>(null)
   const [valores, setValores] = useState<Record<string, string>>({})
   const [errores, setErrores] = useState<Record<string, string>>({})
   const [guardando, setGuardando] = useState(false)
+  const [confirmando, setConfirmando] = useState(false)
 
   useEffect(() => {
     if (!capa) return
@@ -123,17 +153,38 @@ export function PanelAgregar(props: Props) {
     )
   }
 
-  const guardar = async () => {
+  const capaElegida = capas.find((c) => c.nombre === capa)
+  const titulo = capaElegida?.titulo ?? capa
+  // Las capas del IGN son datos oficiales: se pide confirmación antes de agregarles algo.
+  const esOficial = capaElegida ? capaElegida.grupo !== GRUPO_RELEVAMIENTO : false
+
+  const deshacer = async (id: string, nombre: string) => {
+    try {
+      await deshacerAlta(props.deshacerUrl, props.csrf, id)
+      props.onDeshecho(capa)
+      toast.success(`Se quitó «${nombre}» de ${titulo}.`)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "No se pudo deshacer.")
+    }
+  }
+
+  const guardar = async (confirmado = false) => {
     if (!esquema || !geometria) return
     const faltan = Object.fromEntries(
       esquema.campos.filter((c) => c.obligatorio && !valores[c.nombre]?.trim()).map((c) => [c.nombre, "Completá este campo."]),
     )
     setErrores(faltan)
     if (Object.keys(faltan).length > 0) return
+    if (esOficial && !confirmado) return setConfirmando(true)
+    setConfirmando(false)
     setGuardando(true)
     try {
-      await insertarElemento(props.transaccionUrl, props.csrf, esquema, geometria, valores)
-      toast.success(`Elemento guardado en ${capas.find((c) => c.nombre === capa)?.titulo ?? capa}.`)
+      const id = await insertarElemento(props.transaccionUrl, props.csrf, esquema, geometria, valores)
+      const nombre = valores.nombre?.trim() || "el elemento"
+      toast.success(`Elemento guardado en ${titulo}.`, {
+        duration: 10_000,
+        action: id ? { label: "Deshacer", onClick: () => void deshacer(id, nombre) } : undefined,
+      })
       setValores(Object.fromEntries(esquema.campos.filter((c) => c.tipo === "fecha").map((c) => [c.nombre, hoy()])))
       onGuardado(capa)
     } catch (error) {
@@ -155,13 +206,20 @@ export function PanelAgregar(props: Props) {
             <Button variant="outline" size="sm" onClick={onDescartar} disabled={guardando}>
               Descartar
             </Button>
-            <Button size="sm" onClick={guardar} disabled={guardando || !esquema}>
+            <Button size="sm" onClick={() => guardar()} disabled={guardando || !esquema}>
               {guardando ? "Guardando…" : "Guardar elemento"}
             </Button>
           </>
         )
       }
     >
+      <ConfirmarAlta
+        abierto={confirmando}
+        nombre={valores.nombre?.trim() ?? ""}
+        capa={titulo}
+        onCancelar={() => setConfirmando(false)}
+        onConfirmar={() => guardar(true)}
+      />
       <form className="flex flex-col gap-4 p-3" noValidate onSubmit={(evento) => (evento.preventDefault(), guardar())}>
         <FieldGroup className="gap-3">
           {capas.length > 1 && (
@@ -202,7 +260,8 @@ export function PanelAgregar(props: Props) {
             )}
           </Field>
         </FieldGroup>
-        {!geometria && (
+        {trazo && <ControlesDeTrazo trazo={trazo} />}
+        {!geometria && !trazo && (
           <div className="rounded-lg border border-dashed px-3 py-4 text-center text-sm text-muted-foreground">
             Dibujá el elemento en el mapa para cargar sus datos.
           </div>

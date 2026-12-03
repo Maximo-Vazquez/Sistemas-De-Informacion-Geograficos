@@ -42,7 +42,7 @@ CAPAS = {
                   ("0 a 10 km",)),
         ])),
     "rn11_puentes": ("Puentes sobre la RN 11", Estilo("Puentes de la RN 11", clases=[
-        Clase("Puente sobre la traza", punto(marca("puente"), AZUL, 16) + texto("numero", 9, negrita=True)),
+        Clase("Puente sobre la traza", punto(marca("puente"), AZUL, 16, borde=2.5) + texto("numero", 9, negrita=True)),
     ])),
 }
 

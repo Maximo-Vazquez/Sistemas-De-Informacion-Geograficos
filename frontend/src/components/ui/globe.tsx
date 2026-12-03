@@ -44,6 +44,8 @@ export function Globe({
   const canvasRef = useRef<HTMLCanvasElement>(null)
   // Ajuste local: el giro automático arranca en config.phi (el original siempre empezaba en 0).
   const phiRef = useRef(config.phi ?? 0)
+  // Ajuste local: sin giro automático si el sistema pide reducir el movimiento.
+  const quieto = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
   const widthRef = useRef(0)
   const pointerInteracting = useRef<number | null>(null)
   const pointerInteractionMovement = useRef(0)
@@ -85,7 +87,7 @@ export function Globe({
       width: widthRef.current * 2,
       height: widthRef.current * 2,
       onRender: (state) => {
-        if (!pointerInteracting.current) phiRef.current += 0.005
+        if (!pointerInteracting.current && !quieto) phiRef.current += 0.005
         state.phi = phiRef.current + rs.get()
         state.width = widthRef.current * 2
         state.height = widthRef.current * 2

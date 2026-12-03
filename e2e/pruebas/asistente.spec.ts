@@ -129,6 +129,33 @@ test.describe("GeOS, el asistente del visor", () => {
     }
   })
 
+  test("un error se puede reintentar sin volver a escribir la pregunta", async ({ page }) => {
+    let pedidos = 0
+    await page.route("**/administracion/visor/asistente/", (ruta) => {
+      pedidos++
+      const eventos = pedidos === 1 ? [["error", { mensaje: "No hay conexión con DeepSeek." }]] : [["fin", { respuesta: "Ya respondí." }]]
+      return ruta.fulfill({
+        contentType: "text/event-stream",
+        body: eventos.map(([evento, datos]) => `event: ${evento}
+data: ${JSON.stringify(datos)}
+
+`).join(""),
+      })
+    })
+    await page.goto("/administracion/visor/")
+    await expect(page.getByRole("button", { name: "Ocultar Red vial" })).toBeVisible()
+    await page.getByRole("button", { name: "GeOS", exact: true }).click()
+    const panel = page.getByRole("region", { name: "GeOS", exact: true })
+    await panel.getByRole("textbox", { name: "Mensaje para GeOS" }).fill("¿Qué cruza la RN 11?")
+    await page.keyboard.press("Enter")
+    await expect(panel.getByText("No hay conexión con DeepSeek.")).toBeVisible()
+    await panel.getByRole("button", { name: "Reintentar" }).click()
+    await expect(panel.getByText("Ya respondí.")).toBeVisible()
+    await expect(panel.getByText("No hay conexión con DeepSeek.")).toHaveCount(0)
+    await expect(panel.getByText("¿Qué cruza la RN 11?")).toHaveCount(1)
+    expect(pedidos).toBe(2)
+  })
+
   test("deja un elemento cargado en el formulario sin guardarlo", async ({ page }) => {
     const transacciones: string[] = []
     page.on("request", (pedido) => pedido.url().includes("/visor/transaccion/") && transacciones.push(pedido.url()))

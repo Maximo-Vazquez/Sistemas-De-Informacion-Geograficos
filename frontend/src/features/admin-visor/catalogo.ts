@@ -88,9 +88,13 @@ export const tituloDeCapa = (nombre: string, respaldo: string) => TITULOS[nombre
 // Capas encendidas al abrir (de arriba hacia abajo): dan contexto sin mapa de fondo.
 export const CAPAS_INICIALES = ["localidades", "red_vial", "provincias"]
 
-export const TEMAS: { id: string; titulo: string; capas: string[] }[] = [
+// `extension` (lon/lat) encuadra el mapa al elegir el tema; sin ella, la vista no cambia.
+export type Tema = { id: string; titulo: string; capas: string[]; extension?: [number, number, number, number] }
+
+export const TEMAS: Tema[] = [
   // Resultado del punto b (scripts/analisis_rn11_qgis.py): traza, áreas, localidades y puentes.
-  { id: "tpi", titulo: "Obra RN 11", capas: ["rn11_puentes", "rn11_localidades", "rn11_chaco", "rn11_areas", "red_vial", "curso_de_agua_hid", "provincias"] },
+  // La extensión es la de las áreas de influencia de 20 km (analisis.rn11_areas).
+  { id: "tpi", titulo: "Obra RN 11", extension: [-59.5, -28.0, -58.48, -26.53], capas: ["rn11_puentes", "rn11_localidades", "rn11_chaco", "rn11_areas", "red_vial", "curso_de_agua_hid", "provincias"] },
   { id: "hidrografia", titulo: "Hidrografía", capas: ["localidades", "curso_de_agua_hid", "espejo_de_agua_hid", "isla", "provincias"] },
   { id: "transporte", titulo: "Transporte", capas: ["localidades", "puente_red_vial_puntos", "red_vial", "vias_secundarias", "red_ferroviaria", "provincias"] },
   { id: "limites", titulo: "Límites", capas: ["localidades", "limite_politico_administrativo_lim", "provincias", "pais_lim"] },

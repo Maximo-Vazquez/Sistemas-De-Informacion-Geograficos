@@ -17,13 +17,16 @@
 | **Proyecto** | Visor SIG Chaco |
 | **Lugar de realización** | Universidad Tecnológica Nacional – Facultad Regional Resistencia<br>French 414, Resistencia, Chaco, Argentina. |
 | **Nombre del documento** | Bitácora técnica – Visor SIG Chaco |
-| **Versión/Edición** | 0.19.0 |
+| **Versión/Edición** | 0.21.0 |
 | **Fecha de versión** | 02/12/2026 |
 
 ## Control de versiones
 
 | Versión | Fecha | Cambios |
 |---|---|---|
+| 0.21.0 | 02/12/2026 | El tema Obra RN 11 encuadra la obra; el mapa y el globo respetan la preferencia de menos movimiento; Halo claro en puentes y límites para el modo oscuro; Reintentar en los errores de GeOS y lista de atajos con ? |
+| 0.20.0 | 02/12/2026 | Confirmación antes de agregar elementos a una capa del IGN; Deshacer un elemento recién guardado desde el aviso del visor |
+| 0.19.1 | 02/12/2026 | Botones Terminar y Quitar último punto para marcar líneas y polígonos en el alta |
 | 0.19.0 | 02/12/2026 | Colores distintos para los resultados de la consulta (por elemento en punto, por capa en área); Alto ajustable entre el mapa y la tabla de atributos; Diagnóstico de "Loose bbox" en la consulta por área |
 | 0.18.1 | 01/12/2026 | El entorno de ejemplo habilita el alta en elementos_relevados y localidades |
 | 0.18.0 | 30/11/2026 | Unión de GeOS con el alta en capas del IGN y las mejoras del catálogo del visor; GeOS prepara elementos en cualquier capa habilitada respetando su geometría |
@@ -178,6 +181,7 @@ Tabla: Resumen de decisiones
 | ADR-0018 | Alta de elementos en capas del IGN habilitadas por configuración | aceptada | 29/11/2026 |
 | ADR-0019 | Asistente conversacional del visor con DeepSeek | aceptada | 29/11/2026 |
 | ADR-0020 | Ubicación del chat del asistente en el visor | aceptada | 30/11/2026 |
+| ADR-0021 | Leyenda accesible a partir del estilo publicado | aceptada | 02/12/2026 |
 
 ## 5.1 ADR-0001 — Django con allauth y login de Google estándar
 
@@ -713,6 +717,27 @@ Pautas consultadas:
 - Con el panel abierto el mapa es más chico; en pantallas bajas los controles pasan a dos columnas.
 - En celulares el mapa queda en la mitad superior.
 - No se hicieron pruebas con usuarios.
+
+## 5.21 ADR-0021 — Leyenda accesible a partir del estilo publicado
+
+*Estado: aceptada · Fecha: 02/12/2026*
+
+### Contexto
+
+El visor mostraba los títulos y las muestras de cada capa dentro de un PNG. Al ampliar el texto o cambiar el tema, las etiquetas conservaban el tamaño y el fondo de la imagen.
+
+### Opciones consideradas
+
+- Mantener en React una copia del catálogo de símbolos y sus clases.
+- Leer las reglas del estilo activo a través de la operación WMS `GetLegendGraphic` con el formato `application/json`.
+
+### Decisión
+
+GeoServer define las formas y los colores. React pide la leyenda de la capa cuando la fila se aproxima al área visible y presenta cada clase como texto HTML con una muestra vectorial. Los pictogramas puntuales se definen como polígonos WKT en el SLD. Los trazos superpuestos y las tramas conservan el orden de dibujo. [Leyendas JSON de GeoServer](https://docs.geoserver.org/latest/en/user/services/wms/get_legend_graphic/index.html)
+
+### Consecuencias
+
+La leyenda refleja el estilo publicado en cada espacio de trabajo y reutiliza la respuesta durante la visita. Los cambios de tema se aplican a las etiquetas. Si falla la consulta, la persona puede reintentar desde la fila. Los tipos de símbolo externos que el visor aún no sabe representar conservan el nombre de la clase.
 
 # 6 Bitácora de trabajo
 
@@ -1478,7 +1503,34 @@ Que una instalación nueva pueda agregar elementos también en `localidades` sin
 
 - Las instalaciones que ya tienen `.env` tienen que agregar la capa por su cuenta.
 
-## 6.26 02/12/2026 — Colores en los resultados de la consulta y alto ajustable de la tabla
+## 6.26 01/12/2026 — Botón para terminar líneas y polígonos
+
+*EmaZaracho*
+
+### Objetivo
+
+Que el alta de líneas y polígonos tenga un control visible para terminar el trazo: antes solo se terminaba con doble clic.
+
+### Trabajo realizado
+
+- `use-dibujo.ts`: cuenta los puntos marcados y expone `trazo` con `terminar` y `quitarUltimo`. **Enter** termina y **Retroceso** quita el último punto.
+- `panel-agregar.tsx`: mientras se marca una línea o un polígono muestra cuántos puntos van, cuántos faltan (2 para la línea, 3 para el polígono) y los botones **Terminar** y **Quitar último punto**. La ayuda del panel menciona las tres formas de terminar.
+- Prueba de navegador `termina una línea y un polígono con el botón Terminar` en `e2e/pruebas/visor.spec.ts`.
+
+### Problemas y soluciones
+
+- El primer clic de un polígono no actualizaba el contador porque el boceto trae el primer punto repetido hasta que se mueve el puntero: se cuenta como un punto.
+
+### Verificación
+
+- `typecheck`, `check:colores` y las 20 pruebas de Playwright del repositorio en verde, más una temporal de capturas.
+- Revisado en el navegador con un polígono a medio marcar.
+
+### Pendientes
+
+- No se probó con pantalla táctil.
+
+## 6.27 02/12/2026 — Colores en los resultados de la consulta y alto ajustable de la tabla
 
 *Asistencia técnica del proyecto*
 
@@ -1505,6 +1557,91 @@ Distinguir en el mapa los elementos que devuelve una consulta y permitir reparti
 - [PENDIENTE] Decidir con el equipo si la consulta por punto descarta los polígonos que contienen el clic, como la provincia, cuando también toca puntos o líneas.
 - El ámbar (`chart-4`) se parece al naranja de la red vial. Si se confunden, conviene cambiar el orden de la paleta.
 - No se ejecutaron las pruebas Playwright.
+
+## 6.28 02/12/2026 — Confirmación y Deshacer en el alta de elementos
+
+*EmaZaracho · Decisiones: ADR-0016, ADR-0018*
+
+### Objetivo
+
+Corregir los dos problemas críticos de la auditoría de UX (`reviews/audit-as-ux-eng.md`): terminar líneas y polígonos sin depender del doble clic, y poder corregir un elemento guardado por error.
+
+### Trabajo realizado
+
+- Se trajeron a `estilos` los botones **Terminar** y **Quitar último punto** (registro 2026-12-01).
+- Antes de guardar en una capa del IGN, el visor pide confirmación con el nombre del elemento y la capa (`ui/confirmar-alta.tsx`). La capa propia `elementos_relevados` no la pide.
+- El aviso de guardado ofrece **Deshacer** durante 10 segundos. Django recuerda en la sesión los identificadores que GeoServer devolvió al insertar y solo acepta deshacer esos (`apps/administracion/altas.py`, ruta `visor/transaccion/deshacer/`). El navegador nunca manda un borrado: Django arma la transacción. Se mantiene el control de ADR-0016 para las inserciones.
+- Si la sesión venció, guardar avisa "La sesión venció…" en lugar de "No se pudo guardar (200)".
+- Pruebas de Django del deshacer (sesión, identificadores inválidos, error de GeoServer) y prueba de navegador que guarda y deshace un punto.
+
+### Problemas y soluciones
+
+- Conflicto de versiones de la bitácora con `estilos` (0.19.0): los botones pasaron a 0.19.1 y este cambio a 0.20.0.
+
+### Verificación
+
+- `ruff check .`, 70 tests de Django, `typecheck`, `check:colores` y 20 pruebas de Playwright en verde, con `localidades` habilitada; más una prueba temporal de la confirmación.
+- Inserción y deshacer contra el GeoServer local con el código de `altas.py`: el elemento se creó y se borró.
+- Las cantidades de `localidades` y `elementos_relevados` quedaron iguales después de las pruebas.
+
+### Pendientes
+
+- Pasados los 10 segundos, un elemento solo se corrige desde la base de datos.
+
+## 6.29 02/12/2026 — Pictogramas y leyendas de las capas del visor
+
+*Asistencia técnica del proyecto · Decisiones: ADR-0021*
+
+### Objetivo
+
+Reconocer los elementos por su forma en el mapa y leer la clasificación de cada capa en el panel del visor.
+
+### Trabajo realizado
+
+- Se ajustaron los estilos de las 47 capas IGN, la capa de relevamientos y los cuatro resultados de la RN 11. Educación usa un libro abierto, salud una cruz, seguridad un escudo y aeropuertos un avión. Los caminos tienen trazos distintos. Los cultivos y humedales tienen tramas orientadas.
+- El panel lee las reglas WMS en JSON. Cada fila expone su nombre como texto y dibuja su muestra con los colores, contornos, guiones y rellenos que informa GeoServer.
+- Los dos scripts de publicación aceptan `--solo-estilos` para actualizar la cartografía de capas existentes.
+- Se probaron los 52 SLD (73 reglas) con pedidos WMS al GeoServer 2.27.2 local. Se comprobaron cuatro mapas centrados en entidades reales de educación, salud, puentes y aeropuertos. Las consultas usaron estilos temporales por petición.
+- Se verificaron el catálogo, las clases, el reintento y los símbolos en Chrome con el frontend compilado. Se tomaron capturas del panel en claro, oscuro y tamaño móvil. Pasaron los 66 tests de Django con SQLite en memoria, Ruff, TypeScript, el build y el control de colores.
+
+### Problemas y soluciones
+
+- La primera prueba de renderizado mostró pictogramas invertidos. Se corrigió la conversión entre el eje vertical de la cuadrícula de diseño y el de GeoServer y se repitió la verificación.
+- El espacio local contiene 48 capas y carece de las tablas publicadas del análisis RN 11. Se validaron los cuatro estilos de análisis contra capas publicadas de geometría equivalente.
+
+### Pendientes
+
+- Revisar la representación del análisis sobre sus cuatro capas en una instalación donde estén publicadas.
+
+## 6.30 02/12/2026 — Mejoras de UX y UI del visor
+
+*EmaZaracho*
+
+### Objetivo
+
+Aplicar las cinco mejoras priorizadas a partir de las auditorías de UX y de diseño (`reviews/`).
+
+### Trabajo realizado
+
+- El tema rápido **Obra RN 11** encuadra la obra (extensión de las áreas de 20 km) en lugar de dejarla en el borde del mapa.
+- Con la preferencia del sistema de reducir el movimiento, los encuadres, centrados y zoom del mapa son inmediatos (`mapa/movimiento.ts`) y el globo del inicio no gira.
+- Halo blanco en los símbolos que se perdían en el modo oscuro: puentes de la RN 11 (contorno más grueso) y límites de provincias y del país. Se volvieron a publicar los estilos con `cargar_capas_ign.py --solo-estilos` y `publicar_analisis_rn11.py`.
+- GeOS ofrece **Reintentar** en el último mensaje con error y reenvía la pregunta sin duplicarla.
+- Atajos: **?** abre la lista (`ui/atajos.tsx`), **G** abre GeOS, y el panel de capas tiene un enlace a la lista. Los atajos pasaron a `herramientas/use-atajos.ts`.
+
+### Problemas y soluciones
+
+- Sin novedades.
+
+### Verificación
+
+- `ruff check .`, `typecheck`, `check:colores` y las 23 pruebas de Playwright del repositorio en verde (tres nuevas: encuadre del tema, atajos y reintento), más dos temporales que comprobaron el movimiento reducido y tomaron capturas.
+- Con movimiento reducido, el globo del inicio quedó igual en dos capturas separadas 1,5 s; sin la preferencia, cambió.
+- Capturas en modo oscuro de la obra con los halos nuevos y de la lista de atajos.
+
+### Pendientes
+
+- Los estilos nuevos de las capas solo se ven en cada GeoServer después de volver a publicarlos.
 
 # 7 Riesgos y pendientes
 

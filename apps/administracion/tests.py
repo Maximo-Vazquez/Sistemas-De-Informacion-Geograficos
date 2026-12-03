@@ -1,3 +1,4 @@
+import json
 from decimal import Decimal
 from unittest.mock import MagicMock, patch
 
@@ -138,3 +139,63 @@ class PostgisTests(SimpleTestCase):
     @override_settings(POSTGIS=None)
     def test_sin_configuracion_no_intenta_conectar(self):
         self.assertIsNone(consultar("SELECT 1"))
+
+
+RESPUESTA_INSERT = (
+    b'<wfs:TransactionResponse xmlns:wfs="http://www.opengis.net/wfs" xmlns:ogc="http://www.opengis.net/ogc">'
+    b"<wfs:TransactionSummary><wfs:totalInserted>1</wfs:totalInserted></wfs:TransactionSummary>"
+    b'<wfs:InsertResults><wfs:Feature><ogc:FeatureId fid="elementos_relevados.7"/></wfs:Feature></wfs:InsertResults>'
+    b"</wfs:TransactionResponse>"
+)
+RESPUESTA_DELETE = (
+    b'<wfs:TransactionResponse xmlns:wfs="http://www.opengis.net/wfs"><wfs:TransactionSummary>'
+    b"<wfs:totalDeleted>1</wfs:totalDeleted></wfs:TransactionSummary></wfs:TransactionResponse>"
+)
+
+
+def respuesta_de_geoserver(urlopen, cuerpo):
+    respuesta = MagicMock(status=200)
+    respuesta.read.return_value = cuerpo
+    respuesta.headers.get_content_type.return_value = "text/xml"
+    urlopen.return_value.__enter__.return_value = respuesta
+
+
+class DeshacerAltaTests(TestCase):
+    insertar = reverse("administracion:visor_transaccion")
+    url = reverse("administracion:visor_deshacer")
+
+    def setUp(self):
+        self.client.force_login(get_user_model().objects.create_user("ana", "ana@example.com"))
+
+    def _deshacer(self, fid):
+        return self.client.post(self.url, json.dumps({"id": fid}), content_type="application/json")
+
+    def test_no_deshace_elementos_de_otra_sesion(self):
+        respuesta = self._deshacer("elementos_relevados.1")
+        self.assertEqual(respuesta.status_code, 400)
+        self.assertIn("esta sesión", respuesta.json()["error"])
+
+    @patch("apps.administracion.services.urllib.request.urlopen")
+    def test_deshace_lo_que_la_sesion_acaba_de_agregar(self, urlopen):
+        respuesta_de_geoserver(urlopen, RESPUESTA_INSERT)
+        self.client.post(self.insertar, INSERTAR, content_type="text/xml")
+        respuesta_de_geoserver(urlopen, RESPUESTA_DELETE)
+        self.assertEqual(self._deshacer("elementos_relevados.7").status_code, 200)
+        borrado = urlopen.call_args.args[0].data.decode()
+        self.assertIn('<wfs:Delete typeName="elementos_relevados">', borrado)
+        self.assertIn('fid="elementos_relevados.7"', borrado)
+        # Ya no figura en la sesión: un segundo pedido se rechaza sin llamar a GeoServer.
+        self.assertEqual(self._deshacer("elementos_relevados.7").status_code, 400)
+
+    @patch("apps.administracion.services.urllib.request.urlopen")
+    def test_si_geoserver_no_borra_informa_el_error_y_conserva_el_id(self, urlopen):
+        respuesta_de_geoserver(urlopen, RESPUESTA_INSERT)
+        self.client.post(self.insertar, INSERTAR, content_type="text/xml")
+        respuesta_de_geoserver(urlopen, b"<wfs:TransactionResponse/>")
+        self.assertEqual(self._deshacer("elementos_relevados.7").status_code, 502)
+        self.assertIn("elementos_relevados.7", self.client.session["visor_altas"])
+
+    def test_rechaza_identificadores_con_otra_forma(self):
+        for fid in ('x" or 1=1', "elementos_relevados", "../auth_user.1"):
+            with self.subTest(fid=fid):
+                self.assertEqual(self._deshacer(fid).status_code, 400)

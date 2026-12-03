@@ -22,7 +22,7 @@ class GeoServerNoDisponible(RuntimeError):
     pass
 
 
-def _nombre_local(etiqueta: str) -> str:
+def nombre_local(etiqueta: str) -> str:
     return etiqueta.rsplit("}", 1)[-1]
 
 
@@ -34,19 +34,24 @@ def validar_transaccion(xml: bytes) -> None:
         raiz = ET.fromstring(xml)
     except ET.ParseError as error:
         raise TransaccionInvalida("La transacción no es XML válido.") from error
-    if _nombre_local(raiz.tag) != "Transaction":
+    if nombre_local(raiz.tag) != "Transaction":
         raise TransaccionInvalida("Solo se aceptan transacciones WFS.")
     operaciones = list(raiz)
-    if not operaciones or any(_nombre_local(op.tag) != "Insert" for op in operaciones):
+    if not operaciones or any(nombre_local(op.tag) != "Insert" for op in operaciones):
         raise TransaccionInvalida("Solo se permite insertar elementos nuevos.")
     editables = set(settings.GEOSERVER_CAPAS_EDITABLES)
-    capas = {_nombre_local(elemento.tag) for op in operaciones for elemento in op}
+    capas = {nombre_local(elemento.tag) for op in operaciones for elemento in op}
     if not capas or not capas <= editables:
         raise TransaccionInvalida("La capa no admite elementos nuevos.")
 
 
 def enviar_transaccion(xml: bytes) -> tuple[int, bytes, str]:
     validar_transaccion(xml)
+    return reenviar_a_geoserver(xml)
+
+
+def reenviar_a_geoserver(xml: bytes) -> tuple[int, bytes, str]:
+    """Manda un WFS-T ya validado a GeoServer con sus credenciales."""
     credencial = base64.b64encode(
         f"{settings.GEOSERVER_ADMIN_USER}:{settings.GEOSERVER_ADMIN_PASSWORD}".encode()
     ).decode()

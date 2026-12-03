@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Kbd } from "@/components/ui/kbd"
 import { Spinner } from "@/components/ui/spinner"
-import { TEMAS } from "../catalogo"
+import { TEMAS, type Tema } from "../catalogo"
 import type { useCapasActivas } from "../mapa/use-capas-activas"
 import type { CapaWms } from "../types"
 import { CatalogoCapas } from "./catalogo-capas"
@@ -22,6 +22,9 @@ type Props = {
   onCatalogo: (abierto: boolean) => void
   wmsUrl: string
   consolaUrl: string
+  // Al elegir un tema rápido (el visor encuadra su extensión, si la tiene).
+  onTema: (tema: Tema) => void
+  onAyuda: () => void
 }
 
 function SinCapas({ error, consolaUrl }: { error: boolean; consolaUrl: string }) {
@@ -53,7 +56,7 @@ function SinCapas({ error, consolaUrl }: { error: boolean; consolaUrl: string })
 }
 
 // Solo las capas que están en el mapa (con su leyenda), temas rápidos y un catálogo para sumar más.
-export function PanelCapas({ estado, activas, catalogoAbierto, onCatalogo, wmsUrl, consolaUrl }: Props) {
+export function PanelCapas({ estado, activas, catalogoAbierto, onCatalogo, wmsUrl, consolaUrl, onTema, onAyuda }: Props) {
   const [temaActivo, setTemaActivo] = useState<string | null>(null)
   const sensores = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -111,6 +114,7 @@ export function PanelCapas({ estado, activas, catalogoAbierto, onCatalogo, wmsUr
                 onClick={() => {
                   setTemaActivo(tema.id)
                   activas.reemplazar(tema.capas)
+                  onTema(tema)
                 }}
               >
                 {tema.titulo}
@@ -156,6 +160,9 @@ export function PanelCapas({ estado, activas, catalogoAbierto, onCatalogo, wmsUr
           <span className="flex items-center gap-1">
             <Kbd>C</Kbd> abre el catálogo
           </span>
+          <button type="button" className="flex items-center gap-1 rounded-sm hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none" onClick={onAyuda}>
+            <Kbd>?</Kbd> todos los atajos
+          </button>
         </p>
       </div>
       <CatalogoCapas

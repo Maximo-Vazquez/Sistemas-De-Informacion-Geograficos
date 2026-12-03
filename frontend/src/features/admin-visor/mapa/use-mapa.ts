@@ -8,6 +8,7 @@ import VectorSource from "ol/source/Vector"
 import type { StyleLike } from "ol/style/Style"
 import { transformExtent } from "ol/proj"
 import type { CapaWms } from "../types"
+import { duracion } from "./movimiento"
 
 const PADDING = [48, 48, 48, 48]
 
@@ -31,11 +32,16 @@ export function useMapa(extension: [number, number, number, number]) {
     }
   }, [extension])
 
-  const verExtensionInicial = useCallback(() => {
-    mapa?.getView().fit(transformExtent(extension, "EPSG:4326", "EPSG:3857"), { padding: PADDING, duration: 400 })
-  }, [mapa, extension])
+  // Encuadra una extensión en lon/lat; sin argumento, la inicial (la Provincia del Chaco).
+  const encuadrar = useCallback(
+    (destino: [number, number, number, number] = extension) => {
+      mapa?.getView().fit(transformExtent(destino, "EPSG:4326", "EPSG:3857"), { padding: PADDING, duration: duracion(400) })
+    },
+    [mapa, extension],
+  )
+  const verExtensionInicial = useCallback(() => encuadrar(), [encuadrar])
 
-  return { contenedor, mapa, verExtensionInicial }
+  return { contenedor, mapa, verExtensionInicial, encuadrar }
 }
 
 // Una capa WMS por cada capa de GeoServer; orden, visibilidad y opacidad vienen del panel de capas.

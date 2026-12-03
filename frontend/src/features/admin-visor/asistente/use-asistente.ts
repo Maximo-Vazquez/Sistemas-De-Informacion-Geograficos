@@ -16,6 +16,7 @@ export function useAsistente(config: AsistenteConfig, csrf: string, contexto: Co
   // Texto de lo que está haciendo; null cuando está libre.
   const [estado, setEstado] = useState<string | null>(null)
   const control = useRef<AbortController | null>(null)
+  const ultimaPregunta = useRef("")
   // Las acciones llegan durante el streaming: se aplican con el estado del mapa más reciente.
   const mapaActual = useRef(contexto)
   useEffect(() => {
@@ -43,6 +44,7 @@ export function useAsistente(config: AsistenteConfig, csrf: string, contexto: Co
       control.current?.abort()
       const actual = new AbortController()
       control.current = actual
+      ultimaPregunta.current = texto
       setMensajes((actuales) => [...actuales, mensajeNuevo("usuario", texto), respuesta])
       setEstado("Pensando…")
       const { capas, activas, limpiarDibujos } = mapaActual.current
@@ -72,6 +74,13 @@ export function useAsistente(config: AsistenteConfig, csrf: string, contexto: Co
 
   const detener = useCallback(() => control.current?.abort(), [])
 
+  // Vuelve a mandar la última pregunta: se quita el intento fallido para no duplicarla.
+  const reintentar = useCallback(() => {
+    if (!ultimaPregunta.current) return
+    setMensajes((actuales) => actuales.slice(0, -2))
+    void enviar(ultimaPregunta.current)
+  }, [enviar])
+
   const reiniciar = useCallback(async () => {
     control.current?.abort()
     const respuesta = await fetch(config.reiniciarUrl, { method: "POST", headers: { "X-CSRFToken": csrf } })
@@ -80,5 +89,5 @@ export function useAsistente(config: AsistenteConfig, csrf: string, contexto: Co
     setMensajes([])
   }, [config.reiniciarUrl, csrf])
 
-  return { mensajes, estado, enviar, detener, reiniciar }
+  return { mensajes, estado, enviar, detener, reintentar, reiniciar }
 }

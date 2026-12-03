@@ -218,9 +218,25 @@ export async function insertarElemento(
     headers: { "Content-Type": "text/xml", "X-CSRFToken": csrf },
     body: new XMLSerializer().serializeToString(nodo),
   })
+  // Con la sesión vencida, Django redirige al login y la respuesta es una página, no un WFS.
+  if (respuesta.redirected) throw new Error("La sesión venció. Iniciá sesión en otra pestaña y volvé a guardar.")
   const texto = await respuesta.text()
-  const resumen = respuesta.ok ? formato.readTransactionResponse(texto)?.transactionSummary : undefined
-  if (!resumen?.totalInserted) {
+  const resultado = respuesta.ok ? formato.readTransactionResponse(texto) : undefined
+  if (!resultado?.transactionSummary?.totalInserted) {
     throw new Error(mensajeDeError(texto) ?? `No se pudo guardar (${respuesta.status}).`)
   }
+  // Identificador que asignó GeoServer (por ejemplo, localidades.10805): permite deshacer el alta.
+  return resultado.insertIds?.[0]
+}
+
+// Quita un elemento recién agregado. Django solo acepta los que creó la misma sesión.
+export async function deshacerAlta(deshacerUrl: string, csrf: string, id: string) {
+  const respuesta = await fetch(deshacerUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+    body: JSON.stringify({ id }),
+  })
+  if (respuesta.redirected) throw new Error("La sesión venció: no se pudo deshacer.")
+  const datos = await respuesta.json().catch(() => null)
+  if (!respuesta.ok) throw new Error(typeof datos?.error === "string" ? datos.error : `No se pudo deshacer (${respuesta.status}).`)
 }

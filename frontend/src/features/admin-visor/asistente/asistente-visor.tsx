@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode, type Ref } from "react"
 import { Button } from "@/components/ui/button"
+import { Kbd } from "@/components/ui/kbd"
 import { Spinner } from "@/components/ui/spinner"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { ContextoMapa } from "./acciones"
@@ -19,6 +20,7 @@ function Lanzador({ ref, ocupado, onAbrir }: { ref: Ref<HTMLButtonElement>; ocup
             variant="outline"
             className="absolute right-3 bottom-3 z-10 size-16 rounded-full bg-background p-0 shadow-lg dark:bg-background"
             aria-label="GeOS"
+            aria-keyshortcuts="G"
             aria-expanded={false}
             onClick={onAbrir}
           />
@@ -27,7 +29,9 @@ function Lanzador({ ref, ocupado, onAbrir }: { ref: Ref<HTMLButtonElement>; ocup
         <Mascota className="size-14" />
         {ocupado && <Spinner className="absolute top-0 right-0 rounded-full bg-background" />}
       </TooltipTrigger>
-      <TooltipContent side="left">GeOS</TooltipContent>
+      <TooltipContent side="left" className="flex items-center gap-2">
+        GeOS <Kbd>G</Kbd>
+      </TooltipContent>
     </Tooltip>
   )
 }

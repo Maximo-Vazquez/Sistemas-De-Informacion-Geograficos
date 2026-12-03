@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { formatNumber } from "@/lib/format"
 import { formatearDistancia } from "../herramientas/use-medicion"
+import { duracion } from "../mapa/movimiento"
 import type { EstadoMapa } from "../mapa/use-estado-mapa"
 
 function BotonMapa({ etiqueta, onClick, children }: { etiqueta: string; onClick: () => void; children: React.ReactNode }) {
@@ -21,7 +22,7 @@ export function ControlesZoom({ mapa, onInicio }: { mapa: OlMap | null; onInicio
   const zoom = (delta: number) => {
     const vista = mapa?.getView()
     const actual = vista?.getZoom()
-    if (vista && actual !== undefined) vista.animate({ zoom: actual + delta, duration: 250 })
+    if (vista && actual !== undefined) vista.animate({ zoom: actual + delta, duration: duracion(250) })
   }
   return (
     <div className="flex flex-col rounded-xl border bg-background/95 p-1 shadow-lg backdrop-blur-md">

@@ -30,7 +30,7 @@ encabezado:
   - Bitácora técnica
 
 # SemVer: major al cerrar una entrega, minor por contenido nuevo, patch por correcciones.
-version: 0.19.0
+version: 0.21.0
 versiones:
   - version: 0.1.0
     fecha: 2026-10-22
@@ -154,3 +154,18 @@ versiones:
       - Colores distintos para los resultados de la consulta (por elemento en punto, por capa en área)
       - Alto ajustable entre el mapa y la tabla de atributos
       - Diagnóstico de "Loose bbox" en la consulta por área
+  - version: 0.19.1
+    fecha: 2026-12-02
+    cambios:
+      - Botones Terminar y Quitar último punto para marcar líneas y polígonos en el alta
+  - version: 0.20.0
+    fecha: 2026-12-02
+    cambios:
+      - Confirmación antes de agregar elementos a una capa del IGN
+      - Deshacer un elemento recién guardado desde el aviso del visor
+  - version: 0.21.0
+    fecha: 2026-12-02
+    cambios:
+      - El tema Obra RN 11 encuadra la obra; el mapa y el globo respetan la preferencia de menos movimiento
+      - Halo claro en puentes y límites para el modo oscuro
+      - Reintentar en los errores de GeOS y lista de atajos con ?

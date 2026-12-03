@@ -1,4 +1,4 @@
-import { MapPin } from "lucide-react"
+import { MapPin, RotateCcw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Bubble, BubbleContent } from "@/components/ui/bubble"
 import { Message, MessageContent } from "@/components/ui/message"
@@ -20,7 +20,7 @@ const SUGERENCIAS = [
   "Llevame a Resistencia",
 ]
 
-function Burbuja({ mensaje }: { mensaje: MensajeChat }) {
+function Burbuja({ mensaje, onReintentar }: { mensaje: MensajeChat; onReintentar?: () => void }) {
   const propio = mensaje.autor === "usuario"
   return (
     <Message align={propio ? "end" : "start"}>
@@ -39,6 +39,11 @@ function Burbuja({ mensaje }: { mensaje: MensajeChat }) {
         {mensaje.error && (
           <Bubble variant="destructive">
             <BubbleContent role="alert">{mensaje.error}</BubbleContent>
+            {onReintentar && (
+              <Button variant="outline" size="xs" className="mt-1.5 self-start" onClick={onReintentar}>
+                <RotateCcw /> Reintentar
+              </Button>
+            )}
           </Bubble>
         )}
       </MessageContent>
@@ -52,10 +57,13 @@ export function Conversacion({
   mensajes,
   estado,
   onSugerencia,
+  onReintentar,
 }: {
   mensajes: MensajeChat[]
   estado: string | null
   onSugerencia: (texto: string) => void
+  // Solo el último mensaje con error ofrece reintentar.
+  onReintentar: () => void
 }) {
   if (mensajes.length === 0) {
     return (
@@ -85,7 +93,10 @@ export function Conversacion({
           <MessageScrollerContent aria-live="polite" className="gap-3 p-3">
             {mensajes.map((mensaje) => (
               <MessageScrollerItem key={mensaje.id} scrollAnchor={mensaje.autor === "usuario"}>
-                <Burbuja mensaje={mensaje} />
+                <Burbuja
+                  mensaje={mensaje}
+                  onReintentar={!estado && mensaje.error && mensaje === mensajes.at(-1) ? onReintentar : undefined}
+                />
               </MessageScrollerItem>
             ))}
             {estado && (

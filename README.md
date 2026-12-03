@@ -29,13 +29,17 @@ Para seguir con Google y volver al visor: http://localhost:8000/accounts/google/
 ### Agregar elementos al mapa
 
 1. Entrá a **Administración → Visor** y elegí **Agregar elemento** en la barra del mapa.
-2. Elegí la capa (**Elementos relevados**) y la geometría: **Punto**, **Línea** o **Polígono**. Hacé clic para ubicar un punto. Para una línea, marcá los vértices y hacé doble clic en el último. Para un polígono, marcá al menos tres vértices y hacé clic en el primero para cerrarlo.
+2. Elegí la capa (**Elementos relevados**) y la geometría: **Punto**, **Línea** o **Polígono**. Hacé clic para ubicar un punto. Para una línea (mínimo 2 puntos) o un polígono (mínimo 3), marcá los vértices con un clic cada uno y terminá con el botón **Terminar**, con **Enter** o con doble clic. **Quitar último punto** o **Retroceso** deshace el último vértice.
 3. Completá **Nombre** y, si querés, **Categoría** y **Descripción**. Elegí **Guardar elemento**.
-4. El elemento aparece en la capa al guardar. Usá **Consultar punto** o **Consultar área** para ver sus atributos.
+4. Si la capa es del IGN (por ejemplo **Localidades**), el visor pide confirmación antes de guardar. El elemento aparece en la capa al guardar y el aviso ofrece **Deshacer** durante unos segundos. Usá **Consultar punto** o **Consultar área** para ver sus atributos.
 
 El visor arma una transacción WFS-T y la envía a Django, que solo acepta inserciones en las capas de `GEOSERVER_CAPAS_EDITABLES` y la reenvía a GeoServer con sus credenciales (ADR-0016). El elemento se guarda en la tabla `elementos_relevados` de PostGIS.
 
 También se pueden agregar elementos a una capa del IGN sumándola en el `.env`, por ejemplo `GEOSERVER_CAPAS_EDITABLES=elementos_relevados,localidades`, y reiniciando Django (ADR-0018). El visor fija el tipo de geometría de la capa y muestra solo sus atributos útiles. Una carga completa con `cargar_capas_ign.py` recrea las tablas del IGN y borra lo agregado; `--solo-publicar` no lo toca.
+
+### Atajos de teclado
+
+En el visor, **?** muestra la lista de atajos: una tecla por herramienta (V, I, R, M, A), **C** para el catálogo, **G** para GeOS y **Esc** para volver a Navegar. Al dibujar o medir, **Enter** termina y **Retroceso** quita el último punto. Si el sistema pide reducir el movimiento, el mapa y el globo del inicio no se animan.
 
 ### GeOS, el asistente del visor
 

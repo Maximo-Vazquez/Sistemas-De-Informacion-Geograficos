@@ -11,6 +11,8 @@ export type VisorData = AdminPageData & {
   extension: [number, number, number, number]
   capasEditables: string[]
   transaccionUrl: string
+  // Quita un elemento que la misma sesión acaba de agregar.
+  deshacerUrl: string
   asistente: AsistenteConfig
 }
 
